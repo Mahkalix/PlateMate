@@ -6,6 +6,7 @@ import { RequireSession, useSession } from "./Session";
 import { ProfileWizard } from "./pages/ProfileWizard";
 import { MessagesPage } from "./pages/MessagesPage";
 import { WalletPage } from "./pages/WalletPage";
+import { MealCreatePage } from "./pages/MealCreatePage";
 import {
   ConnectedProfile,
   ConnectedExplorer,
@@ -58,6 +59,13 @@ export function App() {
       </RequireSession>
     );
   if (route === "#/explorer") return <ConnectedExplorer />;
+  const creation = route.match(/^#\/creer-repas(?:\/([^/]+))?$/);
+  if (creation)
+    return (
+      <RequireSession>
+        <MealCreatePage key={route} draftId={creation[1]} />
+      </RequireSession>
+    );
   const messages = route.match(/^#\/messages(?:\/([^/]+))?$/);
   if (messages)
     return (

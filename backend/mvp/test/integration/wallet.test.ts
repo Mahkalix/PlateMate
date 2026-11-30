@@ -170,7 +170,7 @@ it("US17 US18 / Portefeuille et Réservations : recharge signée, débit unique,
     .set("Authorization", host.auth)
     .expect(200);
   expect(earnings.body.items).toEqual([
-    { bookingId: bookings[winner], cents: 1200, state: "awaiting_meal" },
+    { bookingId: bookings[winner], cents: 1020, state: "awaiting_meal" },
   ]);
   await api
     .delete("/me/account")
@@ -193,6 +193,16 @@ it("US17 US18 / Portefeuille et Réservations : recharge signée, débit unique,
     .set("Authorization", host.auth)
     .send({ status: "completed" })
     .expect(200);
+  const pendingSettlement = (
+    await pool.query(
+      "SELECT cents,next_attempt_at FROM settlements WHERE booking_id=$1",
+      [bookings[other]],
+    )
+  ).rows[0];
+  expect(pendingSettlement.cents).toBe(1020);
+  expect(pendingSettlement.next_attempt_at.getTime()).toBeGreaterThan(
+    Date.now() + 45 * 3600000,
+  );
   vi.spyOn(stripe.accounts, "retrieve").mockResolvedValue({
     payouts_enabled: true,
     capabilities: { transfers: "active" },
@@ -220,7 +230,7 @@ it("US17 US18 / Portefeuille et Réservations : recharge signée, débit unique,
   const settlements = (auth: string) =>
     api.get("/me/host/settlements").set("Authorization", auth);
   await settlements(host.auth).expect(200, {
-    items: [{ bookingId: bookings[other], cents: 1200, state: "paid" }],
+    items: [{ bookingId: bookings[other], cents: 1020, state: "paid" }],
   });
   await settlements(guest.auth).expect(200, { items: [] });
   await hook("payout.failed", { id: "po_test" }, true);

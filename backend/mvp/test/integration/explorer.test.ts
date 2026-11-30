@@ -50,7 +50,7 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
   expect(publicPage.total).toBe(3);
   expect(publicPage.items.every((item: { score: number }) => item.score === 0)).toBe(true);
   for (const item of publicPage.items) {
-    expect(Object.keys(item).sort()).toEqual(["hostId", "contextId", "contextTitle", "kind", "ambience", "firstName", "city", "isVerified", "reviewCount", "averageRating", "completeness", "score"].sort());
+    expect(Object.keys(item).sort()).toEqual(["hostId", "contextId", "contextTitle", "kind", "ambience", "firstName", "city", "coverImage", "isVerified", "reviewCount", "averageRating", "completeness", "score"].sort());
   }
   expect(JSON.stringify(publicPage)).not.toContain("arachide");
   expect((await api.get("/public/explorer?limit=1&offset=1").expect(200)).body.items).toHaveLength(1);
@@ -103,6 +103,7 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
       "city",
       "contextId",
       "contextTitle",
+      "coverImage",
       "firstName",
       "hostId",
       "isVerified",

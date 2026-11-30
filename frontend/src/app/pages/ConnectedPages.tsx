@@ -6,6 +6,7 @@ import { HomeHeader } from "../sections/HomeHeader";
 import { HomeFooter } from "../sections/HomeFooter";
 import { ProfileDetails } from "../components/ProfileDetails";
 import type { Profile } from "../profile";
+import { courseLabels } from "../meal";
 
 type Summary = {
   isHost: boolean;
@@ -35,6 +36,16 @@ type Card = {
   kind: string;
   ambience: string;
   description?: string;
+  mealDescription?: string;
+  coverImage?: string | null;
+  menu?: {
+    title: string;
+    description: string;
+    allergens: string[];
+    course: keyof typeof courseLabels;
+    photo: string | null;
+  }[];
+  houseRules?: string[];
   languages?: string[];
   themes?: string[];
   neighborhood?: string;
@@ -494,6 +505,13 @@ export function Experience({
           <div className="pm-experience__layout">
             <div>
               <header className="pm-experience__hero">
+                {state.data.coverImage && (
+                  <img
+                    className="pm-experience__cover"
+                    src={state.data.coverImage}
+                    alt=""
+                  />
+                )}
                 <p>
                   {state.data.kind} · {state.data.city}
                 </p>
@@ -508,7 +526,35 @@ export function Experience({
                 </p>
               </header>
               <section className="pm-experience__section">
-                <h2>Le repas</h2>
+                <h2>{state.data.menu?.length ? "Le menu" : "Le repas"}</h2>
+                {state.data.mealDescription && (
+                  <p>{state.data.mealDescription}</p>
+                )}
+                {!!state.data.menu?.length && (
+                  <div className="pm-experience__menu">
+                    {state.data.menu.map((dish, index) => (
+                      <article key={index}>
+                        {dish.photo && (
+                          <img
+                            src={dish.photo}
+                            alt={dish.title}
+                            loading="lazy"
+                          />
+                        )}
+                        <div>
+                          <span>{courseLabels[dish.course]}</span>
+                          <h3>{dish.title}</h3>
+                          <p>{dish.description}</p>
+                          {dish.allergens.length > 0 && (
+                            <p className="pm-experience__allergens">
+                              Allergènes : {dish.allergens.join(", ")}
+                            </p>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
                 <dl className="pm-experience__facts">
                   <div>
                     <dt>Cuisine</dt>
@@ -560,6 +606,25 @@ export function Experience({
                     </p>
                   </div>
                 </div>
+                {!!state.data.houseRules?.length && (
+                  <div>
+                    <h3>Règles de la maison</h3>
+                    <p>
+                      {state.data.houseRules
+                        .map(
+                          (rule) =>
+                            ({
+                              pets: "Animaux acceptés",
+                              smoking: "Fumeur accepté",
+                              accessible:
+                                "Accessible aux personnes à mobilité réduite",
+                            })[rule],
+                        )
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                )}
               </section>
               <section className="pm-experience__section">
                 <h2>Votre hôte</h2>
@@ -795,7 +860,17 @@ export function ConnectedMeals({ host = false }: { host?: boolean }) {
               action="Devenir hôte"
             />
           )}
-          {host && state.data.isHost && <PublishMeal after={reload} />}
+          {host && state.data.isHost && (
+            <>
+              <a
+                className="pm-button pm-button--yellow pm-history__create"
+                href="#/creer-repas"
+              >
+                Créer un repas <img src="/account/2ea4d.svg" alt="" />
+              </a>
+              <MealDraftList />
+            </>
+          )}
           {(!host || state.data.isHost) && (
             <div className="pm-meals__sections">
               {(
@@ -1297,90 +1372,33 @@ function SharedAllergies({ bookingId }: { bookingId: string }) {
     </p>
   );
 }
-function PublishMeal({ after }: { after: () => void }) {
+function MealDraftList() {
+  const state = useLoad<{
+    items: { id: string; title: string | null; updatedAt: string }[];
+  }>("/me/meal-drafts");
+  if (!state.data)
+    return <LoadState error={state.error} retry={state.reload} />;
+  if (!state.data.items.length) return null;
   return (
-    <details className="pm-history__publish">
-      <summary className="pm-button pm-button--yellow">
-        Créer un repas <img src="/account/2ea4d.svg" alt="" />
-      </summary>
-      <ActionForm
-        after={after}
-        success="Repas publié."
-        submit={(data) =>
-          api(
-            "/me/contexts",
-            json("POST", {
-              title: String(data.get("title")),
-              kind: String(data.get("kind")),
-              ambience: String(data.get("ambience")),
-              safeFor: tags(data.get("safeFor")),
-              supportedDiets: tags(data.get("supportedDiets")),
-              languages: tags(data.get("languages")),
-              themes: tags(data.get("themes")),
-              contributionCents: Math.round(
-                Number(data.get("contribution")) * 100,
-              ),
-              slots: [
-                {
-                  startsAt: new Date(
-                    String(data.get("startsAt")),
-                  ).toISOString(),
-                  capacity: Number(data.get("capacity")),
-                },
-              ],
-            }),
-          )
-        }
-      >
-        <Field name="title" label="Titre du repas" required maxLength={120} />
-        <Field name="kind" label="Type de repas" required />
-        <Field name="ambience" label="Ambiance" required />
-        <Field
-          name="languages"
-          label="Langues (virgules)"
-          maxLength={1944}
-          required
-        />
-        <Field name="themes" label="Thèmes (virgules)" maxLength={1944} />
-        <Field
-          name="supportedDiets"
-          label="Régimes proposés (virgules)"
-          maxLength={1944}
-        />
-        <Field
-          name="safeFor"
-          label="Allergènes et intolérances que vous pouvez exclure (virgules)"
-          maxLength={1944}
-        />
-        <label>
-          Date et heure locale
-          <input name="startsAt" type="datetime-local" required />
-        </label>
-        <label>
-          Places
-          <input
-            name="capacity"
-            type="number"
-            min={1}
-            max={100}
-            defaultValue={4}
-            required
-          />
-        </label>
-        <label>
-          Participation par personne (?)
-          <input
-            name="contribution"
-            type="number"
-            min={0}
-            max={1000}
-            step="0.01"
-            defaultValue={0}
-            required
-          />
-        </label>
-      </ActionForm>
-    </details>
+    <section className="pm-meals__section">
+      <h2>Mes brouillons</h2>
+      <div className="pm-history__list">
+        {state.data.items.map((draft) => (
+          <article className="pm-history__row" key={draft.id}>
+            <div>
+              <h3>{draft.title || "Repas sans titre"}</h3>
+              <p>Enregistré le {date(draft.updatedAt)}</p>
+            </div>
+            <a
+              className="pm-button pm-button--outline"
+              href={`#/creer-repas/${draft.id}`}
+            >
+              Reprendre
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 

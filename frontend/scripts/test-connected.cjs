@@ -12,6 +12,8 @@ let emptyCatalogue = false;
 let paginatedCatalogue = false;
 let explorerDate;
 let isHost = false, table = {}, published = null;
+let mealDraft = null;
+let publishedDraftId = null, losePublicationResponse = true, publicationCount = 0;
 let browser, web, ws;
 const hostId = '11111111-1111-4111-8111-111111111111';
 const messages = [{ id: 'message-1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString() }];
@@ -36,6 +38,24 @@ const backend = createServer(async (req, res) => {
   if (route === '/me/account-summary') return send({ isHost, email: 'test@example.invalid', hostsMet: 0, guestsMet: 0, mealsHosted: 0 });
   if (route === '/me/host') { isHost = true; return send({ hostId }, 201); }
   if (route === '/me/table') { if (req.method === 'PUT') table = body; return send({ table }); }
+  if (route === '/me/meal-drafts') return send({ items: mealDraft ? [{ id: mealDraft.id, title: mealDraft.payload.title, updatedAt: new Date().toISOString(), revision: mealDraft.revision }] : [] });
+  const draftMatch = route.match(/^\/me\/meal-drafts\/([^/]+)(\/publish)?$/);
+  if (draftMatch) {
+    if (draftMatch[2]) {
+      if (!mealDraft && publishedDraftId === draftMatch[1]) return send({ id: contextId }, 201);
+      published = { slotId, title: mealDraft.payload.title, startsAt: body.slots[0].startsAt, capacity: body.slots[0].capacity, confirmedPlaces: 0, pendingRequests: 0 };
+      card.menu = mealDraft.payload.details.menu;
+      card.coverImage = mealDraft.payload.details.cover;
+      card.mealDescription = mealDraft.payload.details.description;
+      publishedDraftId = mealDraft.id;
+      publicationCount++;
+      mealDraft = null;
+      if (losePublicationResponse) { losePublicationResponse = false; return send({ error: 'internal_error' }, 503); }
+      return send({ id: contextId }, 201);
+    }
+    if (req.method === 'PUT') { mealDraft = { id: draftMatch[1], payload: body.payload, revision: (mealDraft?.revision || 0) + 1 }; return send({ id: mealDraft.id, revision: mealDraft.revision }); }
+    return mealDraft ? send(mealDraft) : send({ error: 'not_found' }, 404);
+  }
   if (route === '/conversations') return send({ items: [{ peerId: hostId, firstName: 'Camille', preview: messages.at(-1).body }] });
   if (route === `/conversations/${hostId}/messages`) {
     if (req.method === 'POST') { const message = { id: String(messages.length + 1), senderId: 'fixture-user', body: body.body, createdAt: new Date().toISOString() }; messages.push(message); return send({ id: message.id }, 201); }
@@ -219,10 +239,60 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector("[name=tableLanguages]").value="français"; document.querySelector("[name=tableLanguages]").form.requestSubmit()');
   await until('document.body.textContent.includes("Enregistré.")');
   assert.deepEqual(table.languages, ['français']);
-  await go('mes-repas/hote'); await until('!!document.querySelector("[name=title]")');
-  await ev(`document.querySelector('details').open=true; for (const [name,value] of Object.entries({title:'Repas publié',kind:'dîner',ambience:'calme',languages:'français',startsAt:'2099-01-01T19:00'})) document.querySelector('[name='+name+']').value=value; document.querySelector('[name=title]').form.requestSubmit();`);
-  await until('document.body.textContent.includes("Repas publié")');
+  await go('creer-repas');
+  await until('!!document.querySelector(".pm-create [name=title]")');
+  await ev(`{
+    for (const [name,value] of Object.entries({title:'Repas publié',kind:'française',ambience:'calme',languages:'fr',date:'2099-01-01',time:'19:00',street:'12 rue de test',postalCode:'38000',city:'Grenoble'})) {
+      const input = document.querySelector('[name='+name+']');
+      const proto = input instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto,'value').set.call(input,value);
+      input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input',{bubbles:true}));
+    }
+    const description = document.querySelector('textarea[name=description]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(description,'Un repas convivial fait maison.');
+    description.dispatchEvent(new Event('input',{bubbles:true}));
+  }`);
+  await ev('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Ajouter un plat")).click()');
+  await ev(`{
+    const input = document.querySelector('.pm-create__dish input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'Gratin maison');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }`);
+  await ev(`(async () => {
+    const canvas = document.createElement('canvas'); canvas.width = 16; canvas.height = 16;
+    const context = canvas.getContext('2d'); context.fillStyle = '#236d77'; context.fillRect(0,0,16,16);
+    const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    for (const input of document.querySelectorAll('input[type=file]')) {
+      const transfer = new DataTransfer(); transfer.items.add(new File([blob],'meal.png',{type:'image/png'}));
+      input.files = transfer.files; input.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+  })()`);
+  await until('document.querySelectorAll(".pm-photo-input img").length === 2');
+  await ev('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Enregistrer le brouillon")).click()');
+  await until('document.body.textContent.includes("Brouillon enregistré")');
+  await go('mes-repas/hote');
+  await until('!!document.querySelector(\'a[href^="#/creer-repas/"]\')');
+  await ev('document.querySelector(\'a[href^="#/creer-repas/"]\').click()');
+  await until('document.querySelector("[name=title]")?.value === "Repas publié"');
+  assert.equal(await ev('document.querySelector(".pm-create__dish input").value'), 'Gratin maison');
+  assert.equal(await ev('document.querySelectorAll(".pm-photo-input img").length'), 2);
+  for (const width of [1440,390]) {
+    await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
+    assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, 'meal creation at ' + width + ' ' + await ev('JSON.stringify([...document.querySelectorAll(".pm-create *")].filter(el=>el.getBoundingClientRect().right>document.documentElement.clientWidth).map(el=>[el.tagName,el.className,el.getBoundingClientRect().right]).slice(0,8))'));
+    if (process.env.PM_QA_DIR) {
+      fs.mkdirSync(process.env.PM_QA_DIR,{ recursive: true });
+      const shot = await cmd('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+      fs.writeFileSync(path.join(process.env.PM_QA_DIR,'creation-' + width + '.png'), Buffer.from(shot.data,'base64'));
+    }
+  }
+  await ev('document.querySelector(".pm-create__policy input").click(); document.querySelector("form").requestSubmit()');
+  await until('document.body.textContent.includes("Réessayer la publication")');
+  await ev('document.querySelector(".pm-create__preview [type=submit]").click()');
+  await until('document.body.textContent.includes("Votre repas est publié")');
   assert.equal(published.title, 'Repas publié');
+  assert.equal(publicationCount, 1);
+  await go('mes-repas/hote');
+  await until('!!document.querySelector(".pm-history__guests summary")');
   await ev('document.querySelector(".pm-history__guests summary").click()');
   await until('document.body.textContent.includes("Alex · 2 places")');
   await go('messages/' + hostId);

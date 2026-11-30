@@ -25,6 +25,7 @@ export function createApp(db: pg.Pool) {
       express.raw({ type: "application/json", limit: "256kb" }),
       stripeWebhook(db, connect),
     );
+  app.use(["/me/contexts", "/me/meal-drafts"], express.json({ limit: "3mb" }));
   app.use(express.json({ limit: "16kb" }));
   app.get("/health", async (_req, res) => {
     try {

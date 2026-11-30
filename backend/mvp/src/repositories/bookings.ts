@@ -107,8 +107,13 @@ export class Bookings {
         if (b.payment_intent_status !== "paid")
           throw new AuthError(409, "payment_required");
         await c.query(
-          "INSERT INTO settlements(booking_id,host_id,cents) VALUES($1,$2,$3)",
-          [id, b.host_id, b.amount_cents],
+          "INSERT INTO settlements(booking_id,host_id,cents,next_attempt_at) VALUES($1,$2,$3,greatest(now(),$4::timestamptz+interval '48 hours'))",
+          [
+            id,
+            b.host_id,
+            b.amount_cents - Math.round(b.amount_cents * 0.15),
+            b.starts_at,
+          ],
         );
       }
       if (status === "cancelled" && b.payment_intent_status === "paid") {
