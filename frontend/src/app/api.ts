@@ -101,6 +101,12 @@ export function errorMessage(error: unknown): string {
       payment_required:
         "Le paiement de ce repas doit être réglé avant de le terminer.",
       slot_full: "Ce créneau est complet. Choisissez une autre date.",
+      slot_not_started: "Ce repas n’a pas encore commencé.",
+      meal_not_completed:
+        "Confirmez votre réservation et attendez la fin du repas pour donner votre avis.",
+      review_window_closed:
+        "Le délai de 14 jours pour publier un avis est dépassé.",
+      review_already_published: "Votre avis est déjà publié.",
       already_booked:
         "Vous avez déjà une demande pour ce créneau. Consultez Mes repas.",
       profile_consent_required:

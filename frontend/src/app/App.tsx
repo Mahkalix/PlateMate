@@ -7,6 +7,7 @@ import { ProfileWizard } from "./pages/ProfileWizard";
 import { MessagesPage } from "./pages/MessagesPage";
 import { WalletPage } from "./pages/WalletPage";
 import { MealCreatePage } from "./pages/MealCreatePage";
+import { AfterMealPage } from "./pages/AfterMealPage";
 import {
   ConnectedProfile,
   ConnectedExplorer,
@@ -59,6 +60,17 @@ export function App() {
       </RequireSession>
     );
   if (route === "#/explorer") return <ConnectedExplorer />;
+  const afterMeal = route.match(/^#\/apres-repas\/(hote|invite)\/([^/]+)$/);
+  if (afterMeal)
+    return (
+      <RequireSession>
+        <AfterMealPage
+          key={route}
+          host={afterMeal[1] === "hote"}
+          id={afterMeal[2]}
+        />
+      </RequireSession>
+    );
   const creation = route.match(/^#\/creer-repas(?:\/([^/]+))?$/);
   if (creation)
     return (

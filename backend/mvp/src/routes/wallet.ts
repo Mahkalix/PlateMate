@@ -94,20 +94,23 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
     });
     res.json({ url: link.url });
   });
-  r.get("/me/host/settlements", auth, async (_req, res) =>
-    res.json({
-      items: (
-        await db.query(
-          `SELECT booking_id AS "bookingId",cents,state FROM settlements WHERE host_id=$1
-             UNION ALL SELECT b.id,b.amount_cents-round(b.amount_cents*0.15)::integer,'awaiting_meal' FROM bookings b
+  r.get("/me/host/settlements", auth, async (_req, res) => {
+    const rows = (
+      await db.query(
+        `SELECT st.booking_id AS "bookingId",st.cents,st.state,t.booking_id AS "sourceBookingId" FROM settlements st LEFT JOIN meal_tips t ON t.id=st.booking_id WHERE st.host_id=$1
+             UNION ALL SELECT b.id,b.amount_cents-round(b.amount_cents*0.15)::integer,'awaiting_meal',NULL::uuid FROM bookings b
              JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id
              WHERE c.host_id=$1 AND b.status='accepted' AND b.payment_intent_status='paid'
              ORDER BY "bookingId"`,
-          [res.locals.identity.user.id],
-        )
-      ).rows,
-    }),
-  );
+        [res.locals.identity.user.id],
+      )
+    ).rows;
+    res.json({
+      items: rows.map(({ sourceBookingId, ...item }) =>
+        sourceBookingId ? { ...item, sourceBookingId, kind: "tip" } : item,
+      ),
+    });
+  });
   return r;
 }
 export function stripeWebhook(db: pg.Pool, connect: boolean): RequestHandler {

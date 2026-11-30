@@ -67,6 +67,24 @@ export class SocialRepository {
         [me],
       )
     ).rows;
+    personal.mealFeedback = (
+      await this.db.query(
+        'SELECT booking_id AS "bookingId",payload,created_at AS "createdAt" FROM meal_feedback WHERE author_id=$1',
+        [me],
+      )
+    ).rows;
+    personal.mealReports = (
+      await this.db.query(
+        'SELECT slot_id AS "slotId",reason,created_at AS "createdAt" FROM meal_reports WHERE author_id=$1',
+        [me],
+      )
+    ).rows;
+    personal.tips = (
+      await this.db.query(
+        'SELECT booking_id AS "bookingId",cents,created_at AS "createdAt" FROM meal_tips WHERE guest_id=$1',
+        [me],
+      )
+    ).rows;
     return personal;
   }
   async erase(me: string) {
