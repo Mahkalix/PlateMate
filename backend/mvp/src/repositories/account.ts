@@ -27,7 +27,8 @@ export class AccountRepository {
       (SELECT count(DISTINCT s.id)::int FROM context_slots s JOIN contexts c ON c.id=s.context_id JOIN bookings b ON b.slot_id=s.id WHERE c.host_id=$1 AND b.status='completed') AS "mealsHosted",
       (SELECT count(DISTINCT b.guest_id)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id WHERE c.host_id=$1 AND b.status='completed') AS "guestsMet",
       (SELECT count(DISTINCT c.host_id)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id WHERE b.guest_id=$1 AND b.status='completed') AS "hostsMet",
-      NULL::integer AS "cuisinesDiscovered"
+      (SELECT count(*)::int FROM bookings b WHERE b.guest_id=$1 AND b.status='completed') AS "mealsAttended",
+      (SELECT count(DISTINCT c.kind)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id WHERE b.guest_id=$1 AND b.status='completed' AND c.kind NOT IN ('dîner','diner','déjeuner','dejeuner','brunch','repas','apéro','apero','petit-déjeuner','autre')) AS "cuisinesDiscovered"
       FROM users u WHERE u.id=$1`,
       [actor],
     );

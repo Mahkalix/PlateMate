@@ -20,6 +20,9 @@ type Summary = {
   mealsHosted: number;
   hostsMet: number;
   guestsMet: number;
+  mealsAttended: number;
+  cuisinesDiscovered: number;
+  averageRating: number | null;
 };
 type Table = {
   specialties: string[];
@@ -333,16 +336,32 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
     <Shell title="Mon profil" name={p.firstName}>
       <div className="pm-profile__stats">
         <div>
-          <strong>{summary.data.hostsMet}</strong>
-          <span>Hôtes rencontrés</span>
+          <strong
+            className={
+              host && summary.data.averageRating == null
+                ? "is-pending"
+                : undefined
+            }
+          >
+            {host
+              ? summary.data.averageRating == null
+                ? "À venir"
+                : `${summary.data.averageRating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`
+              : summary.data.mealsAttended}
+          </strong>
+          <span>{host ? "Note moyenne" : "Repas partagés"}</span>
         </div>
         <div>
-          <strong>{summary.data.mealsHosted}</strong>
-          <span>Repas accueillis</span>
+          <strong>
+            {host ? summary.data.mealsHosted : summary.data.hostsMet}
+          </strong>
+          <span>{host ? "Repas partagés" : "Hôtes rencontrés"}</span>
         </div>
         <div>
-          <strong>{summary.data.guestsMet}</strong>
-          <span>Invités rencontrés</span>
+          <strong>
+            {host ? summary.data.guestsMet : summary.data.cuisinesDiscovered}
+          </strong>
+          <span>{host ? "Invités rencontrés" : "Cuisines découvertes"}</span>
         </div>
       </div>
       <div className="pm-profile__columns">
@@ -1427,12 +1446,25 @@ function MealDraftList() {
 
 export function ConnectedLogin() {
   const { user, error, retry, loading } = useSession();
+  const [loginError] = useState(() => {
+    const code = new URLSearchParams(window.location.search).get("auth_error");
+    return code === "invalid_login"
+      ? "La connexion n’a pas abouti. Le lien a peut-être expiré ou la demande a été annulée. Relancez la connexion pour réessayer."
+      : code === "identity_provider_unavailable"
+        ? "Le service de connexion est temporairement indisponible. Réessayez dans quelques instants."
+        : "";
+  });
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("auth_error");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, []);
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
       <main className="pm-login">
         <header>
-          <h1>Hello !</h1>
+          <h1>Connexion</h1>
           <p>Connectez-vous pour retrouver vos hôtes préférés</p>
         </header>
         <section className="pm-form-card" aria-label="Connexion">
@@ -1444,6 +1476,7 @@ export function ConnectedLogin() {
             </a>
           ) : (
             <>
+              {loginError && <p role="alert">{loginError}</p>}
               {error && (
                 <div>
                   <p role="alert">{error}</p>

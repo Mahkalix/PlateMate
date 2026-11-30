@@ -8,6 +8,7 @@ export function PreferenceChoices({
   required = false,
   custom = true,
   disabled = false,
+  appearance = "pills",
 }: {
   label: string;
   options: readonly string[];
@@ -16,6 +17,7 @@ export function PreferenceChoices({
   required?: boolean;
   custom?: boolean;
   disabled?: boolean;
+  appearance?: "pills" | "checkboxes";
 }) {
   const id = useId();
   const [extra, setExtra] = useState("");
@@ -46,22 +48,39 @@ export function PreferenceChoices({
     setError("");
   }
   return (
-    <fieldset className="pm-preference-choices" disabled={disabled}>
+    <fieldset
+      className={`pm-preference-choices pm-preference-choices--${appearance}`}
+      disabled={disabled}
+    >
       <legend>
         {label}
         {required && " *"}
       </legend>
+      {value.length === 0 && (
+        <p className="pm-preference-choices__empty">Non renseigné</p>
+      )}
       <div className="pm-profile__choices">
-        {choices.map((option) => (
-          <button
-            key={option.toLocaleLowerCase("fr")}
-            type="button"
-            aria-pressed={value.includes(option.toLocaleLowerCase("fr"))}
-            onClick={() => toggle(option)}
-          >
-            {option}
-          </button>
-        ))}
+        {choices.map((option) =>
+          appearance === "checkboxes" ? (
+            <label key={option.toLocaleLowerCase("fr")}>
+              <input
+                type="checkbox"
+                checked={value.includes(option.toLocaleLowerCase("fr"))}
+                onChange={() => toggle(option)}
+              />
+              {option}
+            </label>
+          ) : (
+            <button
+              key={option.toLocaleLowerCase("fr")}
+              type="button"
+              aria-pressed={value.includes(option.toLocaleLowerCase("fr"))}
+              onClick={() => toggle(option)}
+            >
+              {option}
+            </button>
+          ),
+        )}
       </div>
       {custom && (
         <div className="pm-preference-choices__custom">

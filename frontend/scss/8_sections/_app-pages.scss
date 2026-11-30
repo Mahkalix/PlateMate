@@ -1,15 +1,25 @@
 .pm-hero {
+  position: relative;
+  overflow: hidden;
   min-height: 752px;
   display: flex;
   align-items: flex-start;
   color: white;
   background:
-    linear-gradient(rgb(0 0 0 / 72%), rgb(0 0 0 / 72%)),
-    url("/home/BackgroundImage1.webp") center 69% / cover var(--pm-ink);
+    linear-gradient(rgb(0 0 0 / 65%) 21%, rgb(0 0 0 / 20%) 97%),
+    url("/ready/f60f2.png") center 30% / cover var(--pm-ink);
   &__content {
+    position: relative;
     width: min(100% - 2 * clamp(18px, 5.35vw, 77px), 1450px);
     margin: 0 auto;
     padding: clamp(130px, 16.67vw, 240px) 0 60px;
+  }
+  &__overlay {
+    position: absolute;
+    top: 409px;
+    left: -52px;
+    max-width: none;
+    pointer-events: none;
   }
   h1 {
     max-width: 1008px;
@@ -407,6 +417,10 @@
   height: 20px;
   vertical-align: middle;
 }
+.pm-section-heading img {
+  width: auto;
+  height: auto;
+}
 .pm-trust img {
   height: 20px;
   width: 20px;
@@ -481,7 +495,7 @@
   place-content: center;
   justify-items: center;
   background-image:
-    linear-gradient(#0f090956, #0f090956), url("/home/RecruitRight.webp");
+    linear-gradient(#0f090956, #0f090956), url("/ready/05e3a.png");
 }
 .pm-host-cta__photo img {
   width: min(28vw, 373px);
@@ -503,9 +517,6 @@
 .pm-trust img {
   display: inline-block;
 }
-.pm-hero__content {
-  background: url("/home/Overlay.svg") left 68% / min(65%, 790px) auto no-repeat;
-}
 .pm-step:not(:last-child)::after {
   content: url("/home/RightArrow.svg");
 }
@@ -513,8 +524,8 @@
   border-image: url("/home/Line.svg") 1;
 }
 @media (max-width: 650px) {
-  .pm-hero__content {
-    background: none;
+  .pm-hero__overlay {
+    display: none;
   }
   .pm-host-cta__photo img {
     width: 160px;

@@ -15,6 +15,9 @@ export function ProfileWizard() {
   const [step, setStep] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [allergyText, setAllergyText] = useState(() =>
+    (session.profile?.allergies ?? []).join(", "),
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -36,6 +39,7 @@ export function ProfileWizard() {
         value={values[key] ?? []}
         onChange={(value) => change(key, value)}
         required={required}
+        appearance="checkboxes"
       />
     );
   }
@@ -187,19 +191,46 @@ export function ProfileWizard() {
                 <>
                   {choices("diets", "Régimes alimentaires (facultatif)")}
                   {choices("cuisines", "Cuisines préférées")}
-                  {choices("allergies", "Allergies alimentaires (facultatif)")}
-                  {choices("intolerances", "Intolérances (facultatif)")}
-                  <label className="pm-consent">
-                    <input
-                      type="checkbox"
-                      checked={values.consent}
-                      onChange={(e) => change("consent", e.target.checked)}
+                  <label className="pm-field">
+                    Allergies alimentaires
+                    <textarea
+                      name="allergies"
+                      rows={2}
+                      maxLength={1000}
+                      value={allergyText}
+                      placeholder="Listez vos allergies, séparées par une virgule…"
+                      onChange={(event) => {
+                        setAllergyText(event.target.value);
+                        change("allergies", [
+                          ...new Set(
+                            event.target.value
+                              .split(/[,;\n]/)
+                              .map((value) =>
+                                value.trim().toLocaleLowerCase("fr"),
+                              )
+                              .filter(Boolean),
+                          ),
+                        ]);
+                      }}
                     />
-                    J'accepte l'enregistrement de mes préférences alimentaires
-                    pour la compatibilité des repas. Mes allergies ne sont
-                    partagées avec un hôte qu'avec mon accord lors de la
-                    réservation.
+                    <small>Optionnel</small>
                   </label>
+                  {choices("intolerances", "Intolérances (facultatif)")}
+                  {(values.diets.length > 0 ||
+                    values.allergies.length > 0 ||
+                    values.intolerances.length > 0) && (
+                    <label className="pm-consent">
+                      <input
+                        type="checkbox"
+                        checked={values.consent}
+                        onChange={(e) => change("consent", e.target.checked)}
+                      />
+                      J'accepte l'enregistrement de mes préférences alimentaires
+                      pour la compatibilité des repas. Mes allergies ne sont
+                      partagées avec un hôte qu'avec mon accord lors de la
+                      réservation.
+                    </label>
+                  )}
                 </>
               )}
               {step === 3 && (
@@ -254,17 +285,7 @@ export function ProfileWizard() {
               className="pm-confirmation__icon pm-confirmation__icon--animated"
               aria-hidden="true"
             >
-              <svg viewBox="0 0 32 32" width="32" height="32">
-                <path
-                  d="m8 16 5 5 11-12"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  pathLength="1"
-                />
-              </svg>
+              <img src="/ready/7e0cb.svg" alt="" />
             </span>
             <div className="pm-confirmation__heading">
               <h2 ref={heading} tabIndex={-1}>

@@ -9,15 +9,36 @@ export function CommunityGallery() {
       </div>
       <div className="pm-container">
         <div className="pm-gallery__photo">
-          <img src="/home/1371.webp" alt="Plats partagés autour d’une table" />
-          <img src="/home/Foto1.webp" alt="Amis réunis autour d’un repas" />
-          <img src="/home/1381.webp" alt="Repas partagé autour d’une table" />
           <img
-            src="/home/TiramisuNouvelleIdee1.webp"
-            alt="Plat dressé à table"
+            src="/ready/0779f.png"
+            alt="Plats partagés autour d’une table"
+            loading="lazy"
           />
-          <img src="/home/FotoFoto1.webp" alt="Convives partageant des plats" />
-          <img src="/home/1401.webp" alt="Grande tablée conviviale" />
+          <img
+            src="/ready/e4fc9.png"
+            alt="Préparation d’un repas"
+            loading="lazy"
+          />
+          <img
+            src="/ready/6c98d.png"
+            alt="Repas partagé autour d’une table"
+            loading="lazy"
+          />
+          <img
+            src="/ready/948da.png"
+            alt="Convives réunis pour partager un repas"
+            loading="lazy"
+          />
+          <img
+            src="/ready/27689.png"
+            alt="Grande tablée conviviale"
+            loading="lazy"
+          />
+          <img
+            src="/ready/0b731.png"
+            alt="Plats dressés à table"
+            loading="lazy"
+          />
         </div>
         <a
           href="https://www.instagram.com/weareplatemate/"
