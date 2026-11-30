@@ -20,6 +20,14 @@ export function ExplorerPage() {
   const [expanded, setExpanded] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
   const slider = useRef<HTMLDivElement>(null);
+  function scrollCuisines(direction: -1 | 1) {
+    slider.current?.scrollBy({
+      left: direction * 376,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const params = new URLSearchParams();
@@ -127,9 +135,7 @@ export function ExplorerPage() {
                 <button
                   type="button"
                   aria-label="Catégories précédentes"
-                  onClick={() =>
-                    slider.current?.scrollBy({ left: -376, behavior: "smooth" })
-                  }
+                  onClick={() => scrollCuisines(-1)}
                 >
                   <img src="/explorer/a6a76.svg" alt="" />
                 </button>
@@ -158,9 +164,7 @@ export function ExplorerPage() {
                 <button
                   type="button"
                   aria-label="Catégories suivantes"
-                  onClick={() =>
-                    slider.current?.scrollBy({ left: 376, behavior: "smooth" })
-                  }
+                  onClick={() => scrollCuisines(1)}
                 >
                   <img src="/explorer/b561b.svg" alt="" />
                 </button>

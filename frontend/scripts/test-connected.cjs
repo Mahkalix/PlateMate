@@ -310,6 +310,20 @@ const backend = createServer(async (req, res) => {
   await until('document.querySelectorAll(".pm-discovery-cards .pm-table-card").length === 8');
   assert.equal(await ev('!!document.querySelector(".pm-explorer__search")'), true);
   assert.equal(await ev('getComputedStyle(document.querySelector(\'[aria-label="Catégories suivantes"] img\')).transform'), 'matrix(-1, 0, 0, -1, 0, 0)');
+  await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  assert.equal(await ev(`(() => {
+    const dish=document.querySelector('.pm-cuisine > span');
+    const motion=dish.getAnimations().find(animation=>animation.animationName==='pm-dish-float');
+    if(!motion) return false;
+    motion.pause();
+    motion.currentTime=1000;
+    const before=getComputedStyle(dish).transform;
+    motion.currentTime=2000;
+    return before!==getComputedStyle(dish).transform;
+  })()`),true,'dish animation changes the rendered transform');
+  await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  assert.equal(await ev('document.querySelector(".pm-cuisine > span").getAnimations().length'),0,'reduced motion stops decorative movement');
+  assert.equal(await ev('getComputedStyle(document.querySelector(".pm-cuisine")).transitionDuration'),'0s');
   assert.equal(await ev('document.querySelector(".pm-explorer__more").open'), false);
   await ev('document.querySelector(".pm-explorer__more summary").click()');
   assert.equal(await ev('document.querySelector(".pm-explorer__more").open'), true);
