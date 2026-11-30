@@ -28,7 +28,7 @@ const bookingId = '44444444-4444-4444-8444-444444444444';
 const startsAt = new Date(Date.now() + 86400000).toISOString();
 const walletBookings = Array.from({length:8},(_,index) => ({ id: index === 0 ? bookingId : `44444444-4444-4444-8444-${String(index).padStart(12,'0')}`, slotId:`55555555-5555-4555-8555-${String(index).padStart(12,'0')}`,contextTitle:`Table de test ${index+1}`, startsAt:new Date(Date.now()-index*86400000).toISOString(),partySize:2,status:index === 7 ? 'cancelled' : 'completed' }));
 const walletStates = ['pending','transferred','paid','paid','pending','pending','paid'];
-const card = { hostId, contextId, contextTitle: 'Repas de test', firstName: 'Camille', city: 'Grenoble', kind: 'dîner', ambience: 'calme', contributionCents: 0, slots: [{ id: slotId, startsAt, remainingPlaces: 4 }] };
+const card = { hostId, contextId, contextTitle: 'Repas de test', firstName: 'Camille', publicInterests:['Jazz'], city: 'Grenoble', kind: 'dîner', ambience: 'calme', contributionCents: 0, slots: [{ id: slotId, startsAt, remainingPlaces: 4 }] };
 const backend = createServer(async (req, res) => {
   const url = new URL(req.url, origin), route = url.pathname;
   const send = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
@@ -198,6 +198,9 @@ const backend = createServer(async (req, res) => {
   assert.equal(loggedIn, false);
   assert.equal(await ev('document.querySelector(".pm-header__login").getAttribute("href")'), '/auth/login');
   assert.equal(await ev('document.querySelector(".pm-explorer__banner").getAttribute("href")'), '/auth/login');
+  assert.equal(await ev('document.querySelector(".pm-suggestions__grid .pm-table-card").getAttribute("href")'),'/auth/login');
+  assert.equal(await ev('document.querySelector(".pm-table-card__tags").textContent.trim()'),'Jazz');
+  await captureAudit('explorer-public-live');
   await go('mon-profil/invite');
   await until('document.body.textContent.includes("Connectez-vous pour continuer")');
   await go('explorer');
@@ -589,6 +592,8 @@ const backend = createServer(async (req, res) => {
   paginatedCatalogue = true;
   await ev('location.reload()');
   await until('!!document.querySelector(".pm-explorer__pagination .pm-button")');
+  await captureAudit('explorer-connected-live');
+  assert.equal(await ev('[...document.querySelectorAll(".pm-suggestions__grid .pm-table-card")].every(card=>Math.abs(card.getBoundingClientRect().height/card.getBoundingClientRect().width-427/296)<0.01)'),true);
   await ev('document.querySelector(".pm-explorer__pagination .pm-button").click()');
   await until('document.body.textContent.includes("Repas page suivante")');
   assert.equal(await ev('!!document.querySelector(".pm-explorer__pagination .pm-button")'), false);

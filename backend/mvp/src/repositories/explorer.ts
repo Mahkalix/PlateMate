@@ -52,10 +52,9 @@ export class ExplorerRepository {
           kind: r.kind,
           ambience: r.ambience,
           firstName: p.firstName,
+          publicInterests: p.publicInterests || [],
           city: r.meal_details?.address?.city || p.city,
-          coverImage: r.has_cover
-            ? `/api/contexts/${r.id}/images/cover`
-            : null,
+          coverImage: r.has_cover ? `/api/contexts/${r.id}/images/cover` : null,
           isVerified: r.is_verified,
           reviewCount: r.review_count,
           averageRating: r.average_rating,

@@ -83,6 +83,13 @@
       serif;
     text-transform: uppercase;
     letter-spacing: -0.025em;
+    > span {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
   }
   &__interests {
     top: 73.54%;
@@ -106,6 +113,9 @@
       padding: 2.03cqw 3.38cqw;
       letter-spacing: normal;
       white-space: nowrap;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
   &__arrow {
