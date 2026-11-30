@@ -167,11 +167,13 @@ export function LegalPage({ page }: { page: keyof typeof legalTitles }) {
               </p>
               <p>
                 Leurs informations sont disponibles dans les politiques{" "}
-                <a href="https://www.okta.com/legal/privacy-policy/">Okta / Auth0</a>,{" "}
-                <a href="https://vercel.com/legal/privacy-notice">Vercel</a> et{" "}
-                <a href="https://stripe.com/fr/privacy">Stripe</a>. Les données
-                saisies directement chez un prestataire suivent également ses
-                propres règles.
+                <a href="https://www.okta.com/legal/privacy-policy/">
+                  Okta / Auth0
+                </a>
+                , <a href="https://vercel.com/legal/privacy-notice">Vercel</a>{" "}
+                et <a href="https://stripe.com/fr/privacy">Stripe</a>. Les
+                données saisies directement chez un prestataire suivent
+                également ses propres règles.
               </p>
             </Section>
             <Section title="Conservation et suppression">
