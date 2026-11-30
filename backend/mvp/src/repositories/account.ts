@@ -62,7 +62,7 @@ export class AccountRepository {
       SELECT b.id,b.status,b.party_size AS "partySize",b.amount_cents AS "amountCents",b.payment_intent_status AS "paymentIntentStatus",
       s.id AS "slotId",c.id AS "contextId",c.title,s.starts_at AS "startsAt",c.host_id AS "hostId",
       p.details->>'firstName' AS "hostFirstName",left(p.details->>'lastName',1) AS "hostLastInitial",
-      CASE WHEN b.status='accepted' THEN h.details->'address' ELSE NULL END AS address,
+      CASE WHEN b.status='accepted' THEN coalesce(nullif(c.details->'address','null'::jsonb),h.details->'address') ELSE NULL END AS address,
       (SELECT rating FROM reviews WHERE booking_id=b.id AND author_id=$1) AS "myRating",
       (SELECT CASE WHEN e.actor_id=$1 THEN 'guest' ELSE 'host' END FROM booking_status_events e WHERE e.booking_id=b.id AND e.status='cancelled' ORDER BY e.id DESC LIMIT 1) AS "cancelledBy",
       CASE WHEN b.payment_intent_status='refunded' THEN b.amount_cents ELSE 0 END AS "refundedCents"

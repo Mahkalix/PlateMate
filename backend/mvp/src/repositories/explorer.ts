@@ -23,7 +23,7 @@ export class ExplorerRepository {
       : null;
     if (userId && !viewer) return [];
     const { rows } = await this.db.query(
-      `SELECT c.*,p.details,p.is_verified, (SELECT count(*)::int FROM reviews WHERE subject_id=c.host_id) AS review_count,(SELECT avg(rating)::float FROM reviews WHERE subject_id=c.host_id) AS average_rating,(SELECT coalesce(sum(b.party_size),0)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts ctx ON ctx.id=s.context_id WHERE ctx.host_id=c.host_id AND b.status='completed') AS guests_welcomed FROM contexts c JOIN profiles p ON p.user_id=c.host_id WHERE ($1::uuid IS NULL OR c.host_id<>$1) AND ($2::text IS NULL OR $2=ANY(c.languages)) AND ($3::text IS NULL OR c.ambience=$3) AND ($4::text IS NULL OR $4=ANY(c.supported_diets)) AND ($5::text IS NULL OR c.kind=$5) AND ($6::uuid IS NULL OR c.host_id=$6) AND ($7::uuid IS NULL OR c.id=$7) AND ($8::text IS NULL OR lower(p.details->>'city')=lower($8)) AND ($9::text IS NULL OR strpos(lower(c.kind || ' ' || c.title),lower($9))>0) AND ($10::date IS NULL OR EXISTS (SELECT 1 FROM context_slots s WHERE s.context_id=c.id AND (s.starts_at AT TIME ZONE 'Europe/Paris')::date=$10::date AND s.starts_at>now() AND s.capacity > coalesce((SELECT sum(b.party_size) FROM bookings b WHERE b.slot_id=s.id AND b.status IN ('accepted','completed')),0))) ORDER BY c.id`,
+      `SELECT c.id,c.host_id,c.title,c.kind,c.ambience,c.safe_for,c.supported_diets,c.languages,c.themes,c.contribution_cents,CASE WHEN $7::uuid IS NOT NULL THEN c.details ELSE c.details-'cover'-'menu' END AS meal_details,(c.details->>'cover') IS NOT NULL AS has_cover,p.details,p.is_verified, (SELECT count(*)::int FROM reviews WHERE subject_id=c.host_id) AS review_count,(SELECT avg(rating)::float FROM reviews WHERE subject_id=c.host_id) AS average_rating,(SELECT coalesce(sum(b.party_size),0)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts ctx ON ctx.id=s.context_id WHERE ctx.host_id=c.host_id AND b.status='completed') AS guests_welcomed FROM contexts c JOIN profiles p ON p.user_id=c.host_id WHERE ($1::uuid IS NULL OR c.host_id<>$1) AND ($2::text IS NULL OR $2=ANY(c.languages)) AND ($3::text IS NULL OR c.ambience=$3) AND ($4::text IS NULL OR $4=ANY(c.supported_diets)) AND ($5::text IS NULL OR c.kind=$5) AND ($6::uuid IS NULL OR c.host_id=$6) AND ($7::uuid IS NULL OR c.id=$7) AND ($8::text IS NULL OR lower(coalesce(nullif(c.details->'address'->>'city',''),p.details->>'city'))=lower($8)) AND ($9::text IS NULL OR strpos(lower(c.kind || ' ' || c.title),lower($9))>0) AND ($10::date IS NULL OR EXISTS (SELECT 1 FROM context_slots s WHERE s.context_id=c.id AND (s.starts_at AT TIME ZONE 'Europe/Paris')::date=$10::date AND s.starts_at>now() AND s.capacity > coalesce((SELECT sum(b.party_size) FROM bookings b WHERE b.slot_id=s.id AND b.status IN ('accepted','completed')),0))) ORDER BY c.id`,
       [
         userId,
         filters.language,
@@ -38,8 +38,10 @@ export class ExplorerRepository {
       ],
     );
     return rows
-      .filter((r) =>
-        !viewer || compatible(viewer.allergies, viewer.intolerances, r.safe_for),
+      .filter(
+        (r) =>
+          !viewer ||
+          compatible(viewer.allergies, viewer.intolerances, r.safe_for),
       )
       .map((r) => {
         const p: Profile = r.details;
@@ -50,21 +52,48 @@ export class ExplorerRepository {
           kind: r.kind,
           ambience: r.ambience,
           firstName: p.firstName,
-          city: p.city,
+          city: r.meal_details?.address?.city || p.city,
+          coverImage: r.has_cover
+            ? `/api/contexts/${r.id}/images/cover`
+            : null,
           isVerified: r.is_verified,
           reviewCount: r.review_count,
           averageRating: r.average_rating,
           completeness: completeness(p),
-          score: viewer ? score(viewer, {
-            languages: r.languages,
-            affinities: r.themes,
-            diets: r.supported_diets,
-          }) : 0,
+          score: viewer
+            ? score(viewer, {
+                languages: r.languages,
+                affinities: r.themes,
+                diets: r.supported_diets,
+              })
+            : 0,
         };
         return detail
           ? {
               ...card,
               contributionCents: r.contribution_cents,
+              mealDescription: r.meal_details?.description || "",
+              menu: (r.meal_details?.menu || []).map(
+                (
+                  dish: {
+                    title: string;
+                    description: string;
+                    allergens: string[];
+                    course: string;
+                    photo: string | null;
+                  },
+                  index: number,
+                ) => ({
+                  title: dish.title,
+                  description: dish.description,
+                  allergens: dish.allergens,
+                  course: dish.course,
+                  photo: dish.photo
+                    ? `/api/contexts/${r.id}/images/${index}`
+                    : null,
+                }),
+              ),
+              houseRules: r.meal_details?.houseRules || [],
               guestsWelcomed: r.guests_welcomed,
               description: p.description,
               neighborhood: p.neighborhood,

@@ -13,6 +13,7 @@ type Card = {
   kind: string;
   ambience: string;
   score: number;
+  coverImage?: string | null;
 };
 type Page = { items: Card[]; total: number; nextOffset: number | null };
 
@@ -198,8 +199,14 @@ export function ExperienceCards({
             {current.data?.items.map((card) => (
               <article className="pm-suggestion" key={card.contextId}>
                 <div className="pm-suggestion__cover" aria-hidden="true">
-                  <span>{card.firstName.slice(0, 1)}</span>
-                  <span>À table !</span>
+                  {card.coverImage ? (
+                    <img src={card.coverImage} alt="" loading="lazy" />
+                  ) : (
+                    <>
+                      <span>{card.firstName.slice(0, 1)}</span>
+                      <span>À table !</span>
+                    </>
+                  )}
                 </div>
                 <div className="pm-suggestion__body">
                   <p className="pm-eyebrow">{card.city}</p>

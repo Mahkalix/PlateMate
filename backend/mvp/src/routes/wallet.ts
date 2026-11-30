@@ -99,7 +99,7 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
       items: (
         await db.query(
           `SELECT booking_id AS "bookingId",cents,state FROM settlements WHERE host_id=$1
-             UNION ALL SELECT b.id,b.amount_cents,'awaiting_meal' FROM bookings b
+             UNION ALL SELECT b.id,b.amount_cents-round(b.amount_cents*0.15)::integer,'awaiting_meal' FROM bookings b
              JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id
              WHERE c.host_id=$1 AND b.status='accepted' AND b.payment_intent_status='paid'
              ORDER BY "bookingId"`,
