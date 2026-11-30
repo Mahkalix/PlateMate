@@ -144,6 +144,11 @@ const backend = createServer(async (req, res) => {
   await until('!!document.querySelector(".pm-explorer__banner")');
   await ev('document.querySelector(".pm-explorer__banner").click()');
   await until('!!document.querySelector("input[name=firstName]")');
+  await go('confidentialite');
+  await until('!!document.querySelector(".pm-legal")');
+  assert.equal(profile,null,'privacy is accessible before profile completion');
+  await go('profil');
+  await until('!!document.querySelector("input[name=firstName]")');
   for (const [name, value] of Object.entries({firstName:'Alex',lastName:'Test',city:'Grenoble'})) {
     await ev(`{ const input = document.querySelector('[name=${name}]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)}); input.dispatchEvent(new Event('input',{bubbles:true})); }`);
   }
@@ -463,6 +468,20 @@ const backend = createServer(async (req, res) => {
   await until(`!!document.querySelector('a[href="/auth/login"]')`);
   await go('mes-repas/invite'); await until('document.body.textContent.includes("Connectez-vous pour continuer")');
   assert.equal(loggedIn, false);
+  for (const route of ['mentions-legales','confidentialite','cgu','charte-hote']) {
+    await go(route);
+    await until('!!document.querySelector(".pm-legal h1")');
+    assert.equal(await ev('document.querySelector(".pm-legal nav [aria-current=page]").getAttribute("href")'), '#/' + route);
+    assert.equal(await ev('document.querySelectorAll(".pm-footer__legal a").length'),4);
+    for (const width of [1440,390]) {
+      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+      assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,route + ' at ' + width);
+      if (process.env.PM_QA_DIR && route === 'confidentialite') {
+        const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+        fs.writeFileSync(path.join(process.env.PM_QA_DIR,'privacy-' + width + '.png'),Buffer.from(shot.data,'base64'));
+      }
+    }
+  }
   console.log('PASS: protected route, cookie refresh, profile persistence, explorer, booking, private consent, cancellation, responsive layout, error recovery, logout (API fixture).');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { ws?.close(); browser?.kill(); web?.kill(); backend.closeAllConnections(); backend.close(); });
 

@@ -8,6 +8,7 @@ import { MessagesPage } from "./pages/MessagesPage";
 import { WalletPage } from "./pages/WalletPage";
 import { MealCreatePage } from "./pages/MealCreatePage";
 import { AfterMealPage } from "./pages/AfterMealPage";
+import { LegalPage, legalTitles } from "./pages/LegalPage";
 import {
   ConnectedProfile,
   ConnectedExplorer,
@@ -19,6 +20,9 @@ import {
 export function App() {
   const session = useSession();
   const [route, setRoute] = useState(window.location.hash);
+  const legalPage = route.slice(2) as keyof typeof legalTitles;
+  const isLegalPage =
+    Object.hasOwn(legalTitles, legalPage) && route.startsWith("#/");
   useEffect(() => {
     if (
       session.user &&
@@ -26,10 +30,18 @@ export function App() {
       !session.error &&
       !session.profile &&
       route !== "#/profil" &&
+      !isLegalPage &&
       route !== "#/explorer"
     )
       window.location.hash = "#/profil";
-  }, [session.user, session.loading, session.error, session.profile, route]);
+  }, [
+    session.user,
+    session.loading,
+    session.error,
+    session.profile,
+    route,
+    isLegalPage,
+  ]);
   useEffect(() => {
     const navigate = () => {
       setRoute(window.location.hash);
@@ -50,9 +62,11 @@ export function App() {
     !session.profile &&
     !session.error &&
     route !== "#/profil" &&
+    !isLegalPage &&
     route !== "#/explorer"
   )
     return null;
+  if (isLegalPage) return <LegalPage key={route} page={legalPage} />;
   if (route === "#/profil")
     return (
       <RequireSession>
