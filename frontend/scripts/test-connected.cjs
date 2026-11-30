@@ -18,6 +18,7 @@ let publishedDraftId = null, losePublicationResponse = true, publicationCount = 
 let submittedFeedback = null, reportCount = 0;
 let payoutRequested = false;
 let walletRefreshCount = 0;
+let checkoutRequests = [], checkoutPaid = false;
 let browser, web, ws;
 const hostId = '11111111-1111-4111-8111-111111111111';
 const messages = [{ id: 'message-1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString() }];
@@ -77,7 +78,13 @@ const backend = createServer(async (req, res) => {
     if (req.method === 'POST') { const message = { id: String(messages.length + 1), senderId: 'fixture-user', body: body.body, createdAt: new Date().toISOString() }; messages.push(message); return send({ id: message.id }, 201); }
     return send({ items: messages });
   }
-  if (route === '/me/wallet') return send({ balanceCents: 2575, entries: [{ kind: 'credit', cents: 2575, reference: 'test-topup', createdAt: new Date().toISOString() }] });
+  if (route === '/me/wallet') return send({ balanceCents: 2575 + (checkoutPaid ? 2550 : 0), entries: [{ kind: 'credit', cents: 2575, reference: 'test-topup', createdAt: new Date().toISOString() },...(checkoutPaid ? [{kind:'credit',cents:2550,reference:'checkout-topup',createdAt:new Date().toISOString()}] : [])] });
+  if (route === '/me/wallet/checkout') {
+    checkoutRequests.push(body);
+    if(checkoutRequests.length === 1) return send({status:'open',url:'https://unexpected.example.invalid/checkout'},201);
+    checkoutPaid=true; return send({status:'complete'},201);
+  }
+  if (route.startsWith('/me/wallet/checkouts/')) return send({amountCents:2550,credited:checkoutPaid});
   if (route === '/me/host/settlements') return send({ items: [...walletBookings.slice(0,7).map((b,index) => ({ bookingId:b.id,cents:6375,state:walletStates[index] })),{bookingId:'66666666-6666-4666-8666-666666666666',sourceBookingId:bookingId,kind:'tip',cents:200,state:'pending'}] });
   if (route === '/me/host/payout-account') return send({ configured: true, payoutsEnabled: true, availableCents: payoutRequested ? 0 : 6375, bank: { country: 'FR', last4: '4821', holder: 'Camille' } });
   if (route === '/me/host/settlements/refresh') { walletRefreshCount++; return send({ queued:true },202); }
@@ -386,6 +393,30 @@ const backend = createServer(async (req, res) => {
   await go('portefeuille/invite');
   await until('document.body.textContent.includes("Rechargement")');
   assert.equal(await ev('document.querySelector(".pm-wallet__balance strong").textContent.includes("25,75")'), true);
+  await until('!!document.querySelector("[name=topupAmount]")');
+  await ev(`{
+    const input=document.querySelector('[name=topupAmount]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'25.50');input.dispatchEvent(new Event('input',{bubbles:true}));
+  }`);
+  await ev('document.querySelector(".pm-wallet__topup").requestSubmit()');
+  await until('document.querySelector(".pm-wallet__topup [role=alert]")?.textContent.includes("Lien Stripe indisponible")');
+  assert.equal(checkoutRequests[0].amountCents,2550);
+  await cmd('Page.navigate',{url:origin + '/?wallet_topup=success&checkout_request=' + checkoutRequests[0].requestId + '#/portefeuille/invite'});
+  await until('document.body.textContent.includes("Retour de Stripe") && !!document.querySelector("[name=topupAmount]")');
+  assert.equal(await ev('document.querySelector(".pm-wallet__balance strong").textContent.includes("25,75")'),true,'a browser return does not credit the wallet');
+  assert.equal(await ev('document.querySelector("[name=topupAmount]").value'),'25.5','checkout retry survives reload');
+  await ev('document.querySelector(".pm-wallet__topup").requestSubmit()');
+  await until('document.body.textContent.includes("Rechargement confirmé") && document.querySelector(".pm-wallet__balance strong")?.textContent.includes("51,25")');
+  assert.deepEqual(checkoutRequests[0],checkoutRequests[1],'retry uses the same checkout request');
+  assert.equal(await ev('sessionStorage.getItem("platemate.topup.fixture-user")'),null);
+  for (const width of [1440,390]) {
+    await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+    assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'guest wallet at ' + width);
+    if(process.env.PM_QA_DIR) {
+      const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+      fs.writeFileSync(path.join(process.env.PM_QA_DIR,'guest-wallet-' + width + '.png'),Buffer.from(shot.data,'base64'));
+    }
+  }
   await go('portefeuille/hote');
   await until('document.body.textContent.includes("En attente") && document.body.textContent.includes("Compte de versement")');
   await until('document.body.textContent.includes("4821")');

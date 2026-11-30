@@ -1,5 +1,11 @@
 import { ExplorerPage } from "./ExplorerPage";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { api, errorMessage, json } from "../api";
 import { useSession } from "../Session";
 import { HomeHeader } from "../sections/HomeHeader";
@@ -131,7 +137,8 @@ export function useLoad<T>(path: string) {
       current = false;
     };
   }, [path, version]);
-  return { data, error, reload: () => setVersion((n) => n + 1) };
+  const reload = useCallback(() => setVersion((n) => n + 1), []);
+  return { data, error, reload };
 }
 
 export function Shell({

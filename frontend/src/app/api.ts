@@ -111,6 +111,12 @@ export function errorMessage(error: unknown): string {
         "Configurez votre compte de versement avec Stripe.",
       stripe_link_unavailable:
         "Lien Stripe indisponible. Réessayez depuis votre portefeuille.",
+      stripe_test_unavailable:
+        "Les paiements de test Stripe ne sont pas encore configurés.",
+      checkout_unconfigured:
+        "Le rechargement est indisponible pour le moment. Réessayez plus tard.",
+      topup_expired:
+        "La session de rechargement a expiré. Réessayez pour en ouvrir une nouvelle.",
       payout_account_incomplete:
         "Complétez les informations demandées par Stripe avant un versement.",
       already_booked:

@@ -1,4 +1,35 @@
 .pm-wallet {
+  &__topup {
+    display: grid;
+    gap: 1.6rem;
+    padding-bottom: 2.4rem;
+    margin-bottom: 2.4rem;
+    border-bottom: 1px solid #cbcdd1;
+    h2,
+    p {
+      margin: 0;
+    }
+    label {
+      display: grid;
+      gap: 0.8rem;
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      padding: 1.2rem;
+      border: 1px solid #444754;
+      border-radius: 0.8rem;
+      background: white;
+    }
+    small {
+      font-size: 1.2rem;
+      color: #545868;
+    }
+    .pm-button {
+      justify-self: start;
+    }
+  }
   &__balances {
     margin-bottom: 2.4rem;
   }
