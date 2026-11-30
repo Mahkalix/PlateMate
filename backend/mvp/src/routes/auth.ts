@@ -1,5 +1,6 @@
 import { walletRoutes } from "./wallet.js";
 import { mealRoutes } from "./meals.js";
+import { feedbackRoutes } from "./feedback.js";
 import { accountRoutes } from "./account.js";
 import { Router } from "express";
 import { socialController } from "../controllers/social.js";
@@ -44,6 +45,7 @@ export function authRoutes(db: pg.Pool) {
   router.post("/auth/refresh", c.refresh);
   router.post("/auth/logout", c.authenticated, c.logout);
   router.use(mealRoutes(db, c.authenticated));
+  router.use(feedbackRoutes(db, c.authenticated));
   router.get("/me", c.authenticated, c.me);
   const profile = profileController(new ProfileRepository(db));
   router

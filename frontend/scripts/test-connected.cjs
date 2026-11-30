@@ -14,6 +14,7 @@ let explorerDate;
 let isHost = false, table = {}, published = null;
 let mealDraft = null;
 let publishedDraftId = null, losePublicationResponse = true, publicationCount = 0;
+let submittedFeedback = null, reportCount = 0;
 let browser, web, ws;
 const hostId = '11111111-1111-4111-8111-111111111111';
 const messages = [{ id: 'message-1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString() }];
@@ -38,6 +39,13 @@ const backend = createServer(async (req, res) => {
   if (route === '/me/account-summary') return send({ isHost, email: 'test@example.invalid', hostsMet: 0, guestsMet: 0, mealsHosted: 0 });
   if (route === '/me/host') { isHost = true; return send({ hostId }, 201); }
   if (route === '/me/table') { if (req.method === 'PUT') table = body; return send({ table }); }
+  if (route === `/me/bookings/${bookingId}/aftermeal`) return send({
+    title: 'Repas de test', startsAt: new Date(Date.now()-3600000).toISOString(), partySize: 1, hostId, hostName: 'Camille', slotId,
+    canReview: !submittedFeedback, rating: submittedFeedback?.rating || null, comment: submittedFeedback?.comment || null, feedback: submittedFeedback,
+  });
+  if (route === `/me/slots/${slotId}/aftermeal`) return send({ title: 'Repas de test',startsAt:new Date(Date.now()-3600000).toISOString(),confirmedGuests:4,attendedGuests:4,reservations:4,reviewsReceived:submittedFeedback ? 1 : 0,netCents:8500 });
+  if (route === `/bookings/${bookingId}/feedback`) { submittedFeedback=body; return send({ id:bookingId,published:true },201); }
+  if (route === `/me/slots/${slotId}/report`) { reportCount++; return send({ id:'fixture-report' },201); }
   if (route === '/me/meal-drafts') return send({ items: mealDraft ? [{ id: mealDraft.id, title: mealDraft.payload.title, updatedAt: new Date().toISOString(), revision: mealDraft.revision }] : [] });
   const draftMatch = route.match(/^\/me\/meal-drafts\/([^/]+)(\/publish)?$/);
   if (draftMatch) {
@@ -310,6 +318,47 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelector(".pm-wallet__balance strong").textContent.includes("25,75")'), true);
   await go('portefeuille/hote');
   await until('document.body.textContent.includes("En attente") && document.body.textContent.includes("Compte de versement")');
+  await go('apres-repas/invite/' + bookingId);
+  await until('!!document.querySelector("[name=attendance]")');
+  await ev('document.querySelector(\'[name=attendance][value=problem]\').click()');
+  await ev(`{
+    const input=document.querySelector('.pm-after__report textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Un problème à signaler concernant le repas.');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }`);
+  await ev('document.querySelector(".pm-after__report").requestSubmit()');
+  await until('document.body.textContent.includes("Signalement enregistré")');
+  assert.equal(reportCount,1);
+  await ev('document.querySelector(\'[name=attendance][value=confirmed]\').click()');
+  await ev('document.querySelector(\'[name=rating][value="4"]\').click()');
+  await ev(`{
+    const input=document.querySelector('textarea[name=comment]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Une très belle soirée, merci !');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }`);
+  await ev('document.querySelectorAll("[name=tip]")[1].click()');
+  for (const width of [1440,390]) {
+    await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+    assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'after meal guest at ' + width);
+    if(process.env.PM_QA_DIR) {
+      const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+      fs.writeFileSync(path.join(process.env.PM_QA_DIR,'aftermeal-guest-' + width + '.png'),Buffer.from(shot.data,'base64'));
+    }
+  }
+  await ev('document.querySelector(".pm-after__form").requestSubmit()');
+  await until('document.body.textContent.includes("Merci pour votre avis")');
+  assert.equal(submittedFeedback.rating,4);
+  assert.equal(submittedFeedback.tipCents,200);
+  await go('apres-repas/hote/' + slotId);
+  await until('document.body.textContent.includes("Votre repas, c’est fait")');
+  for (const width of [1440,390]) {
+    await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+    assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'after meal host at ' + width);
+    if(process.env.PM_QA_DIR) {
+      const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+      fs.writeFileSync(path.join(process.env.PM_QA_DIR,'aftermeal-host-' + width + '.png'),Buffer.from(shot.data,'base64'));
+    }
+  }
   for (const route of ['messages/' + hostId, 'portefeuille/hote', 'mes-repas/hote', 'mes-repas/invite']) {
     await go(route);
     await until('!document.querySelector("[role=status]") || !document.querySelector("[role=status]").textContent.includes("Chargement")');

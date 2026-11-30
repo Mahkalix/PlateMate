@@ -8,7 +8,13 @@ type Entry = {
   reference: string;
   createdAt: string;
 };
-type Settlement = { bookingId: string; cents: number; state: string };
+type Settlement = {
+  bookingId: string;
+  cents: number;
+  state: string;
+  sourceBookingId?: string;
+  kind?: string;
+};
 const money = (cents: number) =>
   (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 const states: Record<string, string> = {
@@ -23,6 +29,8 @@ const states: Record<string, string> = {
 const kinds: Record<string, string> = {
   credit: "Rechargement",
   debit: "Paiement d’un repas",
+  payment: "Paiement d’un repas",
+  tip: "Pourboire",
   refund: "Remboursement",
 };
 
@@ -219,7 +227,8 @@ function HostSettlements() {
                 <tbody>
                   {state.data.items.map((item) => {
                     const booking = bookings.data?.items.find(
-                      (booking) => booking.id === item.bookingId,
+                      (booking) =>
+                        booking.id === (item.sourceBookingId || item.bookingId),
                     );
                     return (
                       <tr key={`${item.bookingId}-${item.state}`}>
@@ -231,6 +240,7 @@ function HostSettlements() {
                             : "—"}
                         </td>
                         <td>
+                          {item.kind === "tip" && <span>Pourboire · </span>}
                           {booking?.contextTitle ||
                             `Réservation ${item.bookingId.slice(0, 8)}`}
                         </td>

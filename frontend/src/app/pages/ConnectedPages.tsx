@@ -929,7 +929,6 @@ export function ConnectedMeals({ host = false }: { host?: boolean }) {
                           meal={meal}
                           host={host}
                           section={section}
-                          after={reload}
                         />
                       ))}
                     </div>
@@ -1003,12 +1002,10 @@ function MealCard({
   meal,
   host,
   section,
-  after,
 }: {
   meal: Meal;
   host: boolean;
   section: "upcoming" | "past" | "cancelled";
-  after: () => void;
 }) {
   const [showGuests, setShowGuests] = useState(false);
   const moment = new Date(meal.startsAt);
@@ -1154,6 +1151,14 @@ function MealCard({
           {showGuests && <Guests slotId={meal.slotId} />}
         </details>
       )}
+      {host && section === "past" && (
+        <a
+          className="pm-history__link"
+          href={`#/apres-repas/hote/${meal.slotId}`}
+        >
+          Bilan du repas
+        </a>
+      )}
       {!host &&
         section === "past" &&
         meal.id &&
@@ -1167,32 +1172,12 @@ function MealCard({
             ))}
           </span>
         ) : (
-          <details className="pm-history__review">
-            <summary className="pm-history__link">Noter l’hôte</summary>
-            <ActionForm
-              after={after}
-              submit={(data) =>
-                api(
-                  `/bookings/${meal.id}/review`,
-                  json("POST", {
-                    rating: Number(data.get("rating")),
-                    comment: String(data.get("comment")),
-                  }),
-                )
-              }
-            >
-              <label>
-                Note sur 5
-                <input name="rating" type="number" min={1} max={5} required />
-              </label>
-              <Field
-                name="comment"
-                label="Commentaire"
-                maxLength={1000}
-                required
-              />
-            </ActionForm>
-          </details>
+          <a
+            className="pm-history__link"
+            href={`#/apres-repas/invite/${meal.id}`}
+          >
+            Noter l’hôte
+          </a>
         ))}
       {!!meal.refundedCents && (
         <span className="pm-history__refund">

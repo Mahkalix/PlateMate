@@ -2,6 +2,33 @@ import type pg from "pg";
 import { allows, type Status } from "../services/booking.js";
 import { compatible } from "../services/scoring.js";
 import { AuthError } from "../services/auth.js";
+
+export async function prepareCompletion(
+  db: Pick<pg.PoolClient, "query">,
+  booking: {
+    id: string;
+    host_id: string;
+    amount_cents: number;
+    payment_intent_status: string;
+    starts_at: Date;
+  },
+) {
+  if (booking.starts_at > new Date())
+    throw new AuthError(409, "slot_not_started");
+  if (booking.amount_cents > 0) {
+    if (booking.payment_intent_status !== "paid")
+      throw new AuthError(409, "payment_required");
+    await db.query(
+      "INSERT INTO settlements(booking_id,host_id,cents,next_attempt_at) VALUES($1,$2,$3,greatest(now(),$4::timestamptz+interval '48 hours'))",
+      [
+        booking.id,
+        booking.host_id,
+        booking.amount_cents - Math.round(booking.amount_cents * 0.15),
+        booking.starts_at,
+      ],
+    );
+  }
+}
 export class Bookings {
   constructor(private db: pg.Pool) {}
   private async transaction<T>(action: (c: pg.PoolClient) => Promise<T>) {
@@ -101,21 +128,7 @@ export class Bookings {
         if (b.starts_at <= new Date()) throw new AuthError(409, "slot_started");
         await this.capacity(c, b.slot_id, b.party_size, b.capacity);
       }
-      if (status === "completed" && b.starts_at > new Date())
-        throw new AuthError(409, "slot_not_started");
-      if (status === "completed" && b.amount_cents > 0) {
-        if (b.payment_intent_status !== "paid")
-          throw new AuthError(409, "payment_required");
-        await c.query(
-          "INSERT INTO settlements(booking_id,host_id,cents,next_attempt_at) VALUES($1,$2,$3,greatest(now(),$4::timestamptz+interval '48 hours'))",
-          [
-            id,
-            b.host_id,
-            b.amount_cents - Math.round(b.amount_cents * 0.15),
-            b.starts_at,
-          ],
-        );
-      }
+      if (status === "completed") await prepareCompletion(c, b);
       if (status === "cancelled" && b.payment_intent_status === "paid") {
         await c.query(
           "INSERT INTO wallet_entries(user_id,kind,cents,reference) VALUES($1,'refund',$2,$3)",
