@@ -146,6 +146,8 @@ export function HomeHeader({
               >
                 <a href={`#/mon-profil/${accountRole}`}>Mon profil</a>
                 <a href={`#/mes-repas/${accountRole}`}>Mes repas</a>
+                <a href="#/messages">Messages</a>
+                <a href={`#/portefeuille/${accountRole}`}>Portefeuille</a>
                 <button
                   type="button"
                   className="pm-header__logout"
