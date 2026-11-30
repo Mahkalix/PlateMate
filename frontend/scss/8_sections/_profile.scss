@@ -30,6 +30,10 @@
         900 4.8rem/1.2 "BBB ReadMe",
         serif;
       letter-spacing: -0.12rem;
+      &.is-pending {
+        font-size: 2.4rem;
+        letter-spacing: 0;
+      }
     }
     span {
       white-space: nowrap;

@@ -111,7 +111,69 @@ it("account edits preserve preferences and reject identity, badge and invalid fi
   expect(
     (await api.get("/me/account-summary").set("Authorization", guest.auth))
       .body,
-  ).toMatchObject({ isHost: false, hostsMet: 0, cuisinesDiscovered: null });
+  ).toMatchObject({
+    isHost: false,
+    hostsMet: 0,
+    mealsAttended: 0,
+    cuisinesDiscovered: 0,
+  });
+});
+it("profile statistics count only the owner's completed meals and known cuisines", async () => {
+  const { api, guest, host, other, booking, slot } = await fixture();
+  const summary = async (auth: string) =>
+    (
+      await api
+        .get("/me/account-summary")
+        .set("Authorization", auth)
+        .expect(200)
+    ).body;
+  await pool.query(
+    "UPDATE contexts SET kind='française' WHERE id=(SELECT context_id FROM context_slots WHERE id=$1)",
+    [slot],
+  );
+  expect(await summary(guest.auth)).toMatchObject({
+    mealsAttended: 0,
+    hostsMet: 0,
+    cuisinesDiscovered: 0,
+  });
+  await pool.query("UPDATE bookings SET status='completed' WHERE id=$1", [
+    booking,
+  ]);
+  expect(await summary(guest.auth)).toMatchObject({
+    mealsAttended: 1,
+    hostsMet: 1,
+    cuisinesDiscovered: 1,
+  });
+  expect(await summary(host.auth)).toMatchObject({
+    mealsHosted: 1,
+    guestsMet: 1,
+    mealsAttended: 0,
+    averageRating: null,
+  });
+  expect(await summary(other.auth)).toMatchObject({
+    mealsHosted: 0,
+    guestsMet: 0,
+    mealsAttended: 0,
+    hostsMet: 0,
+    cuisinesDiscovered: 0,
+  });
+  await pool.query(
+    "UPDATE contexts SET kind='dîner' WHERE id=(SELECT context_id FROM context_slots WHERE id=$1)",
+    [slot],
+  );
+  expect(await summary(guest.auth)).toMatchObject({
+    mealsAttended: 1,
+    hostsMet: 1,
+    cuisinesDiscovered: 0,
+  });
+  await pool.query("UPDATE bookings SET status='cancelled' WHERE id=$1", [
+    booking,
+  ]);
+  expect(await summary(guest.auth)).toMatchObject({
+    mealsAttended: 0,
+    hostsMet: 0,
+    cuisinesDiscovered: 0,
+  });
 });
 it("meals include unbooked slots, isolate accounts and reveal address only while accepted", async () => {
   const { api, host, guest, other, booking, slot } = await fixture();

@@ -20,6 +20,9 @@ type Summary = {
   mealsHosted: number;
   hostsMet: number;
   guestsMet: number;
+  mealsAttended: number;
+  cuisinesDiscovered: number;
+  averageRating: number | null;
 };
 type Table = {
   specialties: string[];
@@ -333,16 +336,32 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
     <Shell title="Mon profil" name={p.firstName}>
       <div className="pm-profile__stats">
         <div>
-          <strong>{summary.data.hostsMet}</strong>
-          <span>Hôtes rencontrés</span>
+          <strong
+            className={
+              host && summary.data.averageRating == null
+                ? "is-pending"
+                : undefined
+            }
+          >
+            {host
+              ? summary.data.averageRating == null
+                ? "À venir"
+                : `${summary.data.averageRating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`
+              : summary.data.mealsAttended}
+          </strong>
+          <span>{host ? "Note moyenne" : "Repas partagés"}</span>
         </div>
         <div>
-          <strong>{summary.data.mealsHosted}</strong>
-          <span>Repas accueillis</span>
+          <strong>
+            {host ? summary.data.mealsHosted : summary.data.hostsMet}
+          </strong>
+          <span>{host ? "Repas partagés" : "Hôtes rencontrés"}</span>
         </div>
         <div>
-          <strong>{summary.data.guestsMet}</strong>
-          <span>Invités rencontrés</span>
+          <strong>
+            {host ? summary.data.guestsMet : summary.data.cuisinesDiscovered}
+          </strong>
+          <span>{host ? "Invités rencontrés" : "Cuisines découvertes"}</span>
         </div>
       </div>
       <div className="pm-profile__columns">

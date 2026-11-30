@@ -42,7 +42,7 @@ const backend = createServer(async (req, res) => {
   if (route === '/auth/logout') { loggedIn = false; res.writeHead(204).end(); return; }
   if (route === '/me') return send({ id: 'fixture-user', email: 'test@example.invalid' });
   if (route === '/me/profile') { if (req.method === 'PUT') profile = body; return send({ profile }); }
-  if (route === '/me/account-summary') return send({ isHost, email: 'test@example.invalid', hostsMet: 0, guestsMet: 0, mealsHosted: 0 });
+  if (route === '/me/account-summary') return send({ isHost, email: 'test@example.invalid', hostsMet: 0, guestsMet: 0, mealsHosted: 0, mealsAttended: 0, cuisinesDiscovered: 0, averageRating: null });
   if (route === '/me/host') { isHost = true; return send({ hostId }, 201); }
   if (route === '/me/host-application') { if(req.method === 'PUT') hostApplication={details:body.details,step:body.step,submittedAt:null}; return send({application:hostApplication}); }
   if (route === '/me/host-application/submit') { assert.equal(body.acceptTerms,true); assert.equal(body.acceptCharter,true); isHost=true; hostApplication={details:body.details,step:3,submittedAt:hostApplication?.submittedAt || new Date().toISOString()}; Object.assign(profile,{firstName:body.details.firstName,lastName:body.details.lastName,city:body.details.city,languages:body.details.languages,description:body.details.description}); table={...table,languages:body.details.languages,additionalInformation:body.details.additionalInformation}; return send({application:hostApplication}); }
@@ -142,7 +142,7 @@ const backend = createServer(async (req, res) => {
     ws.send(JSON.stringify({ id, method, params }));
   });
   const ev = async expression => { const result = await cmd('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description); return result.result.value; };
-  const until = async expression => { for (let i = 0; i < 100; i++) { if (await ev(expression)) return; await wait(50); } throw Error(`Condition failed: ${expression}`); };
+  const until = async expression => { for (let i = 0; i < 100; i++) { if (await ev(`Boolean(document.body && (${expression}))`)) return; await wait(50); } throw Error(`Condition failed: ${expression}`); };
   const go = hash => cmd('Page.navigate', { url: origin + '/#/' + hash });
   const captureAudit = async name => {
     await until('document.readyState === "complete"');
@@ -186,6 +186,11 @@ const backend = createServer(async (req, res) => {
       assert.equal(await ev('document.querySelector(".pm-host__play img").getBoundingClientRect().width'),50);
       await ev('document.querySelector(".pm-host__faq summary").click()');
       assert.equal(await ev('document.querySelector(".pm-host__faq details").open'),true);
+      await cmd('Runtime.evaluate',{expression:'document.querySelector(".pm-host__video > button").click()',userGesture:true});
+      await until('document.querySelector(".pm-host__video video")?.readyState >= 2');
+      assert.equal(await ev('document.querySelector(".pm-host__video video").duration > 0'),true);
+      await until('document.querySelector(".pm-host__video video").currentTime > 0');
+      await ev('document.querySelector(".pm-host__video video").pause()');
     }
   }
   await go('explorer');
@@ -536,6 +541,11 @@ const backend = createServer(async (req, res) => {
   for (const route of ['mon-profil/hote','mon-profil/invite','messages/' + hostId, 'portefeuille/hote', 'mes-repas/hote', 'mes-repas/invite']) {
     await go(route);
     await until('!document.querySelector("[role=status]") || !document.querySelector("[role=status]").textContent.includes("Chargement")');
+    if(route.startsWith('mon-profil/')) {
+      await until('!!document.querySelector(".pm-profile__stats")');
+      assert.equal(await ev('document.querySelector(".pm-profile__stats").textContent.includes("Note moyenne")'),route.endsWith('/hote'));
+      assert.equal(await ev('document.querySelector(".pm-profile__stats").textContent.includes("Cuisines découvertes")'),route.endsWith('/invite'));
+    }
     for (const width of [1440, 390]) {
       await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
       assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, route + ' at ' + width);
