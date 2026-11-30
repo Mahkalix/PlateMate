@@ -21,7 +21,7 @@ let walletRefreshCount = 0;
 let checkoutRequests = [], checkoutPaid = false;
 let browser, web, ws;
 const hostId = '11111111-1111-4111-8111-111111111111';
-const messages = [{ id: 'message-1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString() }];
+const messages = [{ id: '1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString(),readAt:null }];
 const contextId = '22222222-2222-4222-8222-222222222222';
 const slotId = '33333333-3333-4333-8333-333333333333';
 const bookingId = '44444444-4444-4444-8444-444444444444';
@@ -73,10 +73,11 @@ const backend = createServer(async (req, res) => {
     if (req.method === 'PUT') { mealDraft = { id: draftMatch[1], payload: body.payload, revision: (mealDraft?.revision || 0) + 1 }; return send({ id: mealDraft.id, revision: mealDraft.revision }); }
     return mealDraft ? send(mealDraft) : send({ error: 'not_found' }, 404);
   }
-  if (route === '/conversations') return send({ items: [{ peerId: hostId, firstName: 'Camille', preview: messages.at(-1).body }] });
+  if (route === '/conversations') return send({ items: [{ peerId: hostId, firstName: 'Camille', preview: messages.at(-1).body, latestAt:messages.at(-1).createdAt, hasReceived:messages.some(message=>message.senderId===hostId), hasSent:messages.some(message=>message.senderId==='fixture-user') }] });
+  if(route === `/conversations/${hostId}/read`) { let updated=0; for(const message of messages) if(message.senderId===hostId && BigInt(message.id)<=BigInt(body.through) && !message.readAt) { message.readAt=new Date().toISOString();updated++; } return send({updated}); }
   if (route === `/conversations/${hostId}/messages`) {
     if (req.method === 'POST') { const message = { id: String(messages.length + 1), senderId: 'fixture-user', body: body.body, createdAt: new Date().toISOString() }; messages.push(message); return send({ id: message.id }, 201); }
-    return send({ items: messages });
+    return send({ items: messages, peer:{firstName:'Camille',isVerified:true}, meal:{bookingId,title:card.contextTitle,startsAt,partySize:2,status:'accepted',paymentStatus:'none',amountCents:0,isHost:false} });
   }
   if (route === '/me/wallet') return send({ balanceCents: 2575 + (checkoutPaid ? 2550 : 0), entries: [{ kind: 'credit', cents: 2575, reference: 'test-topup', createdAt: new Date().toISOString() },...(checkoutPaid ? [{kind:'credit',cents:2550,reference:'checkout-topup',createdAt:new Date().toISOString()}] : [])] });
   if (route === '/me/wallet/checkout') {
@@ -463,6 +464,13 @@ const backend = createServer(async (req, res) => {
   await until('document.body.textContent.includes("Alex · 2 places")');
   await go('messages/' + hostId);
   await until('document.body.textContent.includes("Bonjour, bienvenue à ma table.")');
+  await until('!!document.querySelector(".pm-messages__meal")');
+  assert.equal(await ev('document.querySelector(".pm-messages__meal").textContent.includes("Réservation acceptée")'),true);
+  assert.equal(await ev('document.querySelector(".pm-messages__meal").getAttribute("href")'),'#/mes-repas/invite');
+  await ev('[...document.querySelectorAll(".pm-messages__tabs button")].find(button=>button.textContent==="Envoyés").click()');
+  await until('document.body.textContent.includes("Aucun message envoyé")');
+  await ev('[...document.querySelectorAll(".pm-messages__tabs button")].find(button=>button.textContent==="Reçus").click()');
+  assert.equal(await ev('document.querySelector(".pm-messages__sidebar nav a").textContent.includes("Camille")'),true);
   await ev(`{
     const input = document.querySelector('[name=body]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, 'Merci, à bientôt !');
@@ -471,6 +479,13 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-messages__composer").requestSubmit()');
   await until('!!document.querySelector(".pm-messages__message.is-mine")');
   assert.equal(messages.at(-1).body, 'Merci, à bientôt !');
+  assert.ok(messages[0].readAt,'opening the conversation acknowledges incoming messages');
+  assert.equal(await ev('document.querySelector(".pm-messages__message.is-mine time").textContent.includes("Lu")'),false);
+  messages.at(-1).readAt=new Date().toISOString();
+  await ev('document.querySelector(".pm-messages__thread header button").click()');
+  await until('document.querySelector(".pm-messages__message.is-mine time")?.textContent.includes("Lu")');
+  await until('document.querySelector(".pm-messages__tabs button[aria-pressed=true]").textContent === "Envoyés"');
+  await captureAudit('messages-context');
   await go('portefeuille/invite');
   await until('document.body.textContent.includes("Rechargement")');
   assert.equal(await ev('document.querySelector(".pm-wallet__balance strong").textContent.includes("25,75")'), true);

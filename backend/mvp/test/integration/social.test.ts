@@ -25,13 +25,29 @@ it("US10 US11 US15 / Conversation et Mon compte : fil privé ordonné, export pe
   await api
     .get(url(b.id))
     .set("Authorization", a.auth)
-    .expect(200, { items: [] });
+    .expect(200, {
+      items: [],
+      peer: { firstName: profile.firstName, isVerified: false },
+      meal: null,
+    });
   for (const body of ["Bonjour", "À demain"])
     await api
       .post(url(b.id))
       .set("Authorization", a.auth)
       .send({ body })
       .expect(201);
+  expect(
+    (await api.get("/conversations").set("Authorization", a.auth)).body
+      .items[0],
+  ).toMatchObject({
+    hasReceived: false,
+    hasSent: true,
+    latestAt: expect.any(String),
+  });
+  expect(
+    (await api.get("/conversations").set("Authorization", b.auth)).body
+      .items[0],
+  ).toMatchObject({ hasReceived: true, hasSent: false });
   await api
     .post(url(a.id))
     .set("Authorization", b.auth)
@@ -45,11 +61,20 @@ it("US10 US11 US15 / Conversation et Mon compte : fil privé ordonné, export pe
   expect(
     (await api.get("/conversations").set("Authorization", a.auth)).body
       .items[0],
-  ).toMatchObject({ peerId: b.id, preview: "Merci" });
+  ).toMatchObject({
+    peerId: b.id,
+    preview: "Merci",
+    hasReceived: true,
+    hasSent: true,
+  });
   await api
     .get(url(b.id))
     .set("Authorization", c.auth)
-    .expect(200, { items: [] });
+    .expect(200, {
+      items: [],
+      peer: { firstName: profile.firstName, isVerified: false },
+      meal: null,
+    });
   await api
     .post(url(b.id))
     .set("Authorization", a.auth)
@@ -78,6 +103,115 @@ it("US10 US11 US15 / Conversation et Mon compte : fil privé ordonné, export pe
   expect(Number(result.rows[0].remaining)).toBe(0);
   await api.get("/me").set("Authorization", a.auth).expect(401);
 }, 15000);
+it("conversation context includes only the pair's booking and public peer identity", async () => {
+  const api = client(),
+    host = await account(api, "context-host@example.org"),
+    guest = await account(api, "context-guest@example.org"),
+    other = await account(api, "context-other@example.org");
+  await pool.query("INSERT INTO host_profiles(user_id) VALUES($1)", [host.id]);
+  await pool.query("UPDATE profiles SET is_verified=true WHERE user_id=$1", [
+    host.id,
+  ]);
+  const context = (
+    await pool.query(
+      "INSERT INTO contexts(host_id,title,kind,ambience,contribution_cents,details) VALUES($1,'Repas partagé','française','calme',2000,$2) RETURNING id",
+      [host.id, { address: { street: "adresse-secrete" } }],
+    )
+  ).rows[0];
+  const slot = (
+    await pool.query(
+      "INSERT INTO context_slots(context_id,starts_at,capacity) VALUES($1,now()+interval '1 day',4) RETURNING id",
+      [context.id],
+    )
+  ).rows[0];
+  const booking = (
+    await pool.query(
+      "INSERT INTO bookings(slot_id,guest_id,party_size,status,payment_intent_status) VALUES($1,$2,2,'accepted','paid') RETURNING id",
+      [slot.id, guest.id],
+    )
+  ).rows[0];
+  const read = async (actor: { auth: string }, peer: string) =>
+    (
+      await api
+        .get(`/conversations/${peer}/messages`)
+        .set("Authorization", actor.auth)
+        .expect(200)
+    ).body;
+  const thread = await read(guest, host.id);
+  expect(thread).toMatchObject({
+    items: [],
+    peer: { firstName: profile.firstName, isVerified: true },
+    meal: {
+      bookingId: booking.id,
+      title: "Repas partagé",
+      partySize: 2,
+      status: "accepted",
+      paymentStatus: "paid",
+      amountCents: 4000,
+      isHost: false,
+    },
+  });
+  expect(JSON.stringify(thread)).not.toContain("adresse-secrete");
+  expect(JSON.stringify(thread)).not.toContain("arachide");
+  expect((await read(host, guest.id)).meal.isHost).toBe(true);
+  expect((await read(other, host.id)).meal).toBeNull();
+  expect((await read(guest, other.id)).meal).toBeNull();
+  await api
+    .get(`/conversations/${guest.id}/messages`)
+    .set("Authorization", guest.auth)
+    .expect(404);
+});
+it("read receipts update only received messages through the acknowledged id and remain idempotent", async () => {
+  const api = client(),
+    a = await account(api, "reader-a@example.org"),
+    b = await account(api, "reader-b@example.org"),
+    c = await account(api, "reader-c@example.org");
+  const send = async (actor: { auth: string }, peer: string, body: string) =>
+    (
+      await api
+        .post(`/conversations/${peer}/messages`)
+        .set("Authorization", actor.auth)
+        .send({ body })
+        .expect(201)
+    ).body.id;
+  const first = await send(a, b.id, "Premier message"),
+    second = await send(a, b.id, "Deuxième message"),
+    answer = await send(b, a.id, "Réponse");
+  const read = (actor: { auth: string }, peer: string, through: string) =>
+    api
+      .post(`/conversations/${peer}/read`)
+      .set("Authorization", actor.auth)
+      .send({ through: String(through) });
+  await read(c, a.id, second).expect(200, { updated: 0 });
+  await read(b, a.id, first).expect(200, { updated: 1 });
+  const stamp = (
+    await pool.query("SELECT read_at FROM messages WHERE id=$1", [first])
+  ).rows[0].read_at;
+  await read(b, a.id, first).expect(200, { updated: 0 });
+  expect(
+    (await pool.query("SELECT read_at FROM messages WHERE id=$1", [first]))
+      .rows[0].read_at,
+  ).toEqual(stamp);
+  expect(
+    (await pool.query("SELECT read_at FROM messages WHERE id=$1", [second]))
+      .rows[0].read_at,
+  ).toBeNull();
+  await read(a, b.id, answer).expect(200, { updated: 1 });
+  const thread = (
+    await api
+      .get(`/conversations/${b.id}/messages`)
+      .set("Authorization", a.auth)
+  ).body.items;
+  expect(
+    thread.map((item: { readAt: string | null }) => !!item.readAt),
+  ).toEqual([true, false, true]);
+  for (const invalid of ["abc", "-1", "0", "9223372036854775808"])
+    await read(b, a.id, invalid).expect(422);
+  await api
+    .post(`/conversations/${a.id}/read`)
+    .send({ through: String(first) })
+    .expect(401);
+});
 it("US14 / Après la rencontre : contrôle participant, completed et doublon", async () => {
   const api = client(),
     host = await account(api, "h@x.org"),

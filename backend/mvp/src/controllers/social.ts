@@ -6,12 +6,12 @@ export function socialController(repo: SocialRepository) {
     res.json({ items: await repo.conversations(res.locals.identity.user.id) });
   };
   const thread: RequestHandler = async (req, res) => {
-    res.json({
-      items: await repo.thread(
+    res.json(
+      await repo.thread(
         res.locals.identity.user.id,
         z.uuid().parse(req.params.peer),
       ),
-    });
+    );
   };
   const send: RequestHandler = async (req, res) => {
     const { body } = z
@@ -27,6 +27,27 @@ export function socialController(repo: SocialRepository) {
           body,
         ),
       );
+  };
+  const markRead: RequestHandler = async (req, res) => {
+    const { through } = z
+      .object({
+        through: z
+          .string()
+          .refine(
+            (value) =>
+              /^[1-9][0-9]{0,18}$/.test(value) &&
+              BigInt(value) <= 9223372036854775807n,
+          ),
+      })
+      .strict()
+      .parse(req.body);
+    res.json(
+      await repo.markRead(
+        res.locals.identity.user.id,
+        z.uuid().parse(req.params.peer),
+        through,
+      ),
+    );
   };
   const review: RequestHandler = async (req, res) => {
     const p = z
@@ -79,5 +100,14 @@ export function socialController(repo: SocialRepository) {
       nextOffset: rows.length > limit ? offset + limit : null,
     });
   };
-  return { conversations, thread, send, review, personal, erase, reviews };
+  return {
+    conversations,
+    thread,
+    send,
+    markRead,
+    review,
+    personal,
+    erase,
+    reviews,
+  };
 }

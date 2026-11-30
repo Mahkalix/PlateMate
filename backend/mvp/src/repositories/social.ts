@@ -5,27 +5,32 @@ export class SocialRepository {
   async conversations(me: string) {
     return (
       await this.db.query(
-        `WITH latest AS (SELECT DISTINCT ON (peer) CASE WHEN sender_id=$1 THEN recipient_id ELSE sender_id END AS peer,id,body FROM messages WHERE $1 IN(sender_id,recipient_id) ORDER BY peer,id DESC) SELECT peer AS "peerId",p.details->>'firstName' AS "firstName",body AS preview FROM latest JOIN profiles p ON p.user_id=peer ORDER BY id DESC`,
+        `WITH latest AS (SELECT DISTINCT ON (peer) CASE WHEN sender_id=$1 THEN recipient_id ELSE sender_id END AS peer,id,body,created_at FROM messages WHERE $1 IN(sender_id,recipient_id) ORDER BY peer,id DESC) SELECT peer AS "peerId",p.details->>'firstName' AS "firstName",body AS preview,created_at AS "latestAt",EXISTS(SELECT 1 FROM messages m WHERE m.sender_id=peer AND m.recipient_id=$1) AS "hasReceived",EXISTS(SELECT 1 FROM messages m WHERE m.sender_id=$1 AND m.recipient_id=peer) AS "hasSent" FROM latest JOIN profiles p ON p.user_id=peer ORDER BY id DESC`,
         [me],
       )
     ).rows;
   }
   async peer(me: string, id: string) {
-    if (
-      me === id ||
-      !(await this.db.query("SELECT 1 FROM profiles WHERE user_id=$1", [id]))
-        .rowCount
-    )
-      throw new AuthError(404, "not_found");
+    const result = await this.db.query(
+      'SELECT details->>\'firstName\' AS "firstName",is_verified AS "isVerified" FROM profiles WHERE user_id=$1 AND user_id<>$2',
+      [id, me],
+    );
+    if (!result.rows[0]) throw new AuthError(404, "not_found");
+    return result.rows[0];
   }
   async thread(me: string, peer: string) {
-    await this.peer(me, peer);
-    return (
-      await this.db.query(
-        'SELECT id,sender_id AS "senderId",created_at AS "createdAt",body FROM messages WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1) ORDER BY id',
+    const profile = await this.peer(me, peer);
+    const [messages, meal] = await Promise.all([
+      this.db.query(
+        'SELECT id,sender_id AS "senderId",created_at AS "createdAt",read_at AS "readAt",body FROM messages WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1) ORDER BY id',
         [me, peer],
-      )
-    ).rows;
+      ),
+      this.db.query(
+        `SELECT b.id AS "bookingId",c.title,s.starts_at AS "startsAt",b.party_size AS "partySize",b.status,b.payment_intent_status AS "paymentStatus",c.contribution_cents*b.party_size AS "amountCents",c.host_id=$1 AS "isHost" FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id WHERE (b.guest_id=$1 AND c.host_id=$2) OR (b.guest_id=$2 AND c.host_id=$1) ORDER BY s.starts_at DESC,b.id DESC LIMIT 1`,
+        [me, peer],
+      ),
+    ]);
+    return { items: messages.rows, peer: profile, meal: meal.rows[0] ?? null };
   }
   async send(me: string, peer: string, body: string) {
     await this.peer(me, peer);
@@ -35,6 +40,14 @@ export class SocialRepository {
     );
     if (!r.rowCount) throw new AuthError(409, "profile_required");
     return r.rows[0];
+  }
+  async markRead(me: string, peer: string, through: string) {
+    await this.peer(me, peer);
+    const result = await this.db.query(
+      "UPDATE messages SET read_at=now() WHERE recipient_id=$1 AND sender_id=$2 AND id<=$3 AND read_at IS NULL",
+      [me, peer, through],
+    );
+    return { updated: result.rowCount };
   }
   async review(me: string, id: string, rating: number, comment: string) {
     const { rows } = await this.db.query(
