@@ -371,19 +371,18 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
           <ProfileDetails profile={p} email={summary.data.email} />
           {host &&
             (summary.data.isHost ? (
-              <TableForm />
+              <>
+                <HostDefaults />
+                <TableForm />
+              </>
             ) : (
-              <ActionForm
-                success="Profil hôte créé."
-                after={summary.reload}
-                submit={() => api("/me/host", json("POST", {}))}
-              >
+              <section className="pm-profile__card">
                 <h2>Devenir hôte</h2>
-                <p>
-                  Votre profil est prêt. Activez votre espace hôte pour proposer
-                  une table.
-                </p>
-              </ActionForm>
+                <p>Présentez votre table et préparez votre espace hôte.</p>
+                <a className="pm-button pm-button--red" href="#/candidature">
+                  Commencer ma candidature
+                </a>
+              </section>
             ))}
         </div>
       </div>
@@ -391,6 +390,38 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
   );
 }
 
+function HostDefaults() {
+  const state = useLoad<{
+    application: {
+      details: { capacity: number; priceCents: number; days: string[] };
+    } | null;
+  }>("/me/host-application");
+  if (!state.data)
+    return <LoadState error={state.error} retry={state.reload} />;
+  const details = state.data.application?.details;
+  return (
+    <section className="pm-profile__card">
+      <h3>Vos paramètres d’accueil</h3>
+      {details ? (
+        <p>
+          {details.capacity} personnes maximum ·{" "}
+          {(details.priceCents / 100).toLocaleString("fr-FR", {
+            style: "currency",
+            currency: "EUR",
+          })}{" "}
+          par personne en moyenne
+          <br />
+          Disponibilités : {details.days.join(", ")}
+        </p>
+      ) : (
+        <p>Complétez vos paramètres pour préparer vos prochains repas.</p>
+      )}
+      <a className="pm-history__link" href="#/candidature">
+        Modifier mes informations d’hôte
+      </a>
+    </section>
+  );
+}
 function TableForm() {
   const state = useLoad<{ table: Partial<Table> }>("/me/table");
   if (!state.data)

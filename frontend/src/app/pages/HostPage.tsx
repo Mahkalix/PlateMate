@@ -39,7 +39,7 @@ const faq = [
   ],
   [
     "Que puis-je tester sur cette preview ?",
-    "Vous pouvez découvrir les pages et parcourir les formulaires avec des données fictives. Cette preview front ne transmet pas de candidature, ne crée pas de compte réel et n’enregistre pas de réservation.",
+    "Vous pouvez créer un compte, enregistrer votre candidature, proposer un repas et tester les réservations. Les paiements et versements utilisent Stripe en mode test. Vos données de compte et vos échanges sont enregistrés : utilisez des informations adaptées à ces essais.",
   ],
 ];
 function StartLink() {

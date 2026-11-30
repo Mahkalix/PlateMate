@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { HomePage } from "./pages/HomePage";
 import { AboutPage } from "./pages/AboutPage";
 import { HostPage } from "./pages/HostPage";
+import { HostApplicationPage } from "./pages/HostApplicationPage";
+import { hasHostIntent, rememberHostIntent } from "./navigation";
 import { RequireSession, useSession } from "./Session";
 import { ProfileWizard } from "./pages/ProfileWizard";
 import { MessagesPage } from "./pages/MessagesPage";
@@ -26,14 +28,23 @@ export function App() {
   useEffect(() => {
     if (
       session.user &&
+      session.profile &&
+      hasHostIntent() &&
+      !route.startsWith("#/")
+    )
+      window.location.hash = "#/candidature";
+    if (
+      session.user &&
       !session.loading &&
       !session.error &&
       !session.profile &&
       route !== "#/profil" &&
       !isLegalPage &&
       route !== "#/explorer"
-    )
+    ) {
+      if (route === "#/candidature") rememberHostIntent();
       window.location.hash = "#/profil";
+    }
   }, [
     session.user,
     session.loading,
@@ -133,7 +144,7 @@ export function App() {
   if (route === "#/candidature")
     return (
       <RequireSession>
-        <ConnectedProfile host />
+        <HostApplicationPage />
       </RequireSession>
     );
   if (route === "#/connexion") return <ConnectedLogin />;

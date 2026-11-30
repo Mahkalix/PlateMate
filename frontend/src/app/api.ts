@@ -109,6 +109,8 @@ export function errorMessage(error: unknown): string {
       review_already_published: "Votre avis est déjà publié.",
       payout_account_required:
         "Configurez votre compte de versement avec Stripe.",
+      stripe_link_unavailable:
+        "Lien Stripe indisponible. Réessayez depuis votre portefeuille.",
       payout_account_incomplete:
         "Complétez les informations demandées par Stripe avant un versement.",
       already_booked:

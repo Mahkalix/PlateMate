@@ -31,11 +31,45 @@ const formatMoney = (cents: number) =>
   (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 
 export function MealCreatePage({ draftId }: { draftId?: string }) {
+  return draftId ? <MealEditor draftId={draftId} /> : <NewMealEditor />;
+}
+type HostDefaults = {
+  capacity: number | null;
+  priceCents: number | null;
+  languages: string[];
+};
+function NewMealEditor() {
+  const state = useLoad<{ application: { details: HostDefaults } | null }>(
+    "/me/host-application",
+  );
+  return state.data ? (
+    <MealEditor defaults={state.data.application?.details} />
+  ) : (
+    <div className="app pm-inner-page">
+      <HomeHeader accountRole="hote" />
+      <main className="pm-create">
+        <h1>Création repas</h1>
+        <LoadState error={state.error} retry={state.reload} />
+      </main>
+      <HomeFooter />
+    </div>
+  );
+}
+function MealEditor({
+  draftId,
+  defaults,
+}: {
+  draftId?: string;
+  defaults?: HostDefaults;
+}) {
   const session = useSession();
   const account = useLoad<{ isHost: boolean }>("/me/account-summary");
-  const [draft, setDraft] = useState(() =>
-    initial(session.profile?.city || ""),
-  );
+  const [draft, setDraft] = useState(() => ({
+    ...initial(session.profile?.city || ""),
+    capacity: defaults?.capacity ?? 4,
+    contributionCents: defaults?.priceCents ?? 0,
+    languages: defaults?.languages ?? [],
+  }));
   const [id] = useState(() => draftId || crypto.randomUUID());
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(Boolean(draftId));
@@ -211,7 +245,7 @@ export function MealCreatePage({ draftId }: { draftId?: string }) {
           <section className="pm-create__success">
             <h2>Devenez hôte</h2>
             <p>Activez votre profil hôte pour proposer votre premier repas.</p>
-            <a className="pm-button pm-button--yellow" href="#/mon-profil/hote">
+            <a className="pm-button pm-button--yellow" href="#/candidature">
               Créer mon profil hôte
             </a>
           </section>

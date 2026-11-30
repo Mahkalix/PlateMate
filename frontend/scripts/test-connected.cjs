@@ -12,6 +12,7 @@ let emptyCatalogue = false;
 let paginatedCatalogue = false;
 let explorerDate;
 let isHost = false, table = {}, published = null;
+let hostApplication = null, stripeOnboardingRequests = 0;
 let mealDraft = null;
 let publishedDraftId = null, losePublicationResponse = true, publicationCount = 0;
 let submittedFeedback = null, reportCount = 0;
@@ -32,7 +33,7 @@ const backend = createServer(async (req, res) => {
   const send = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
   let raw = ''; for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : {};
-  if (route === '/auth/login') { loggedIn = true; res.writeHead(303, { Location: origin + '/#/mon-profil/invite', 'Set-Cookie': 'refresh=fixture; HttpOnly; SameSite=Strict; Path=/auth/refresh' }).end(); return; }
+  if (route === '/auth/login') { loggedIn = true; res.writeHead(303, { Location: origin + '/', 'Set-Cookie': 'refresh=fixture; HttpOnly; SameSite=Strict; Path=/auth/refresh' }).end(); return; }
   if (route === '/auth/refresh') return send(loggedIn && req.headers.cookie?.includes('refresh=fixture') ? { accessToken: 'fixture-token' } : { error: 'unauthorized' }, loggedIn && req.headers.cookie?.includes('refresh=fixture') ? 200 : 401);
   if (failure) return send({ error: 'api_unavailable' }, 503);
   if (route === '/public/explorer') return send({ items: [card], total: 1, nextOffset: null });
@@ -42,6 +43,9 @@ const backend = createServer(async (req, res) => {
   if (route === '/me/profile') { if (req.method === 'PUT') profile = body; return send({ profile }); }
   if (route === '/me/account-summary') return send({ isHost, email: 'test@example.invalid', hostsMet: 0, guestsMet: 0, mealsHosted: 0 });
   if (route === '/me/host') { isHost = true; return send({ hostId }, 201); }
+  if (route === '/me/host-application') { if(req.method === 'PUT') hostApplication={details:body.details,step:body.step,submittedAt:null}; return send({application:hostApplication}); }
+  if (route === '/me/host-application/submit') { assert.equal(body.acceptTerms,true); assert.equal(body.acceptCharter,true); isHost=true; hostApplication={details:body.details,step:3,submittedAt:hostApplication?.submittedAt || new Date().toISOString()}; Object.assign(profile,{firstName:body.details.firstName,lastName:body.details.lastName,city:body.details.city,languages:body.details.languages,description:body.details.description}); table={...table,languages:body.details.languages,additionalInformation:body.details.additionalInformation}; return send({application:hostApplication}); }
+  if (route === '/me/host/onboarding') { assert.equal(body.returnTo,'application'); stripeOnboardingRequests++; return send({url:'https://unexpected.example.invalid/onboarding'}); }
   if (route === '/me/table') { if (req.method === 'PUT') table = body; return send({ table }); }
   if (route === `/me/bookings/${bookingId}/aftermeal`) return send({
     title: 'Repas de test', startsAt: new Date(Date.now()-3600000).toISOString(), partySize: 1, hostId, hostName: 'Camille', slotId,
@@ -253,14 +257,68 @@ const backend = createServer(async (req, res) => {
   await until('document.querySelectorAll(".pm-discovery-cards .pm-table-card").length === 8');
   assert.equal(await ev('document.querySelector("[name=date]").value'), '');
   emptyCatalogue = false;
-  await go('mon-profil/hote'); await until('document.querySelectorAll("form").length === 4');
-  await ev('document.querySelectorAll("form")[3].requestSubmit()');
+  await go('mon-profil/hote'); await until('!!document.querySelector(\'a[href="#/candidature"]\')');
+  await ev('document.querySelector(\'a[href="#/candidature"]\').click()');
+  await until('document.body.textContent.includes("Parlez-nous de vous")');
+  const captureApplication = async stage => {
+    for (const width of [1440,390]) {
+      await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+      await ev('document.fonts.ready');
+      await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+      await until('[...document.querySelectorAll(".pm-host-application img")].every(img => img.complete && img.naturalWidth>0)');
+      assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'host application ' + stage + ' at ' + width);
+      assert.equal(await ev('[...document.querySelectorAll(".pm-host-application img")].every(img => Math.abs(img.getBoundingClientRect().width-img.naturalWidth)<1 && Math.abs(img.getBoundingClientRect().height-img.naturalHeight)<1)'),true,'host application asset geometry');
+      if(process.env.PM_QA_DIR) {
+        fs.mkdirSync(process.env.PM_QA_DIR,{recursive:true});
+        const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+        fs.writeFileSync(path.join(process.env.PM_QA_DIR,'host-application-' + stage + '-' + width + '.png'),Buffer.from(shot.data,'base64'));
+      }
+    }
+  };
+  await captureApplication(1);
+  await ev(`{
+    const description=document.querySelector('textarea[name=description]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(description,'Une cuisine de famille et de saison, partagée autour d’une grande table pour faire de nouvelles rencontres et découvrir les histoires de chacun.');
+    description.dispatchEvent(new Event('input',{bubbles:true}));
+    const language=document.querySelector('[name=otherLanguage]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(language,'Langue des signes');
+    language.dispatchEvent(new Event('input',{bubbles:true}));
+  }`);
+  assert.equal(await ev('document.querySelector("[name=otherLanguage]").value'),'Langue des signes');
+  await ev('document.querySelector(".pm-host-application form").requestSubmit()');
+  await until('document.body.textContent.includes("Informations pratiques")');
+  assert.equal(hostApplication.step,2);
+  await cmd('Page.reload'); await until('!!document.querySelector("[name=capacity]")');
+  await ev(`{ for(const [name,value] of Object.entries({capacity:'6',price:'25.50'})) { const input=document.querySelector('[name='+name+']');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true})); } }`);
+  assert.equal(await ev('document.querySelector("[name=price]").value'),'25.50');
+  await ev('document.querySelector(".pm-host-application form").requestSubmit()');
+  await until('document.body.textContent.includes("Choisissez au moins un jour")');
+  await ev('[...document.querySelectorAll(".pm-choices label")].find(label => label.textContent.trim()==="Samedi").querySelector("input").click()');
+  await captureApplication(2);
+  await ev('document.querySelector(".pm-host-application form").requestSubmit()');
+  await until('document.body.textContent.includes("Vérification et paiement")');
+  assert.equal(hostApplication.details.priceCents,2550);
+  assert.ok(hostApplication.details.languages.includes('langue des signes'));
+  assert.equal(await ev('document.querySelector(".pm-host-application form").checkValidity()'),false);
+  await captureApplication(3);
+  await ev('document.querySelector("[name=acceptTerms]").click(); document.querySelector("[name=acceptCharter]").click()');
+  await ev('document.querySelector(".pm-host-application form").requestSubmit()');
+  await until('document.body.textContent.includes("Candidature enregistrée !") && document.body.textContent.includes("Stripe autorise")');
+  assert.equal(isHost,true);
+  await captureApplication(4);
+  await cmd('Page.reload'); await until('document.body.textContent.includes("Candidature enregistrée !")');
+  await ev('[...document.querySelectorAll(".pm-confirmation button")].find(button => button.textContent.includes("Compléter mon compte Stripe")).click()');
+  await until('document.body.textContent.includes("Lien Stripe indisponible")');
+  assert.equal(stripeOnboardingRequests,1);
+  await go('mon-profil/hote');
   await until('!!document.querySelector("[name=tableLanguages]")');
   await ev('document.querySelector("[name=tableLanguages]").value="français"; document.querySelector("[name=tableLanguages]").form.requestSubmit()');
   await until('document.body.textContent.includes("Enregistré.")');
   assert.deepEqual(table.languages, ['français']);
   await go('creer-repas');
   await until('!!document.querySelector(".pm-create [name=title]")');
+  assert.equal(await ev('document.querySelector("[name=capacity]").value'),'6');
+  assert.equal(await ev('document.querySelector("[name=contribution]").value'),'25.5');
   await ev(`{
     for (const [name,value] of Object.entries({title:'Repas publié',kind:'française',ambience:'calme',languages:'fr',date:'2099-01-01',time:'19:00',street:'12 rue de test',postalCode:'38000',city:'Grenoble'})) {
       const input = document.querySelector('[name='+name+']');
@@ -482,6 +540,14 @@ const backend = createServer(async (req, res) => {
       }
     }
   }
-  console.log('PASS: protected route, cookie refresh, profile persistence, explorer, booking, private consent, cancellation, responsive layout, error recovery, logout (API fixture).');
+  await go('candidature'); await until('document.body.textContent.includes("Connectez-vous pour continuer")');
+  await ev('document.querySelector(\'a[href="/auth/login"]\').click()');
+  await until('document.body.textContent.includes("Candidature enregistrée !")');
+  assert.equal(await ev('window.location.hash'),'#/candidature','login preserves host application intent');
+  await ev('document.querySelector("[aria-controls=account-navigation]").click()');
+  await ev('[...document.querySelectorAll("button")].find(button => button.textContent==="Se déconnecter").click()');
+  await until(`!!document.querySelector('a[href="/auth/login"]')`);
+  assert.equal(loggedIn,false);
+  console.log('PASS: protected route, cookie refresh, profile persistence, host application/drafts/consent/return intent, explorer, booking, private consent, cancellation, responsive layout, error recovery, logout (API fixture).');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { ws?.close(); browser?.kill(); web?.kill(); backend.closeAllConnections(); backend.close(); });
 

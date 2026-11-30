@@ -73,7 +73,11 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
     ]);
     res.status(201).json({ clientSecret: intent.client_secret });
   });
-  r.post("/me/host/onboarding", auth, async (_req, res) => {
+  r.post("/me/host/onboarding", auth, async (req, res) => {
+    const { returnTo } = z
+      .object({ returnTo: z.enum(["wallet", "application"]).default("wallet") })
+      .strict()
+      .parse(req.body ?? {});
     const host = res.locals.identity.user.id;
     if (
       !(await db.query("SELECT 1 FROM host_profiles WHERE user_id=$1", [host]))
@@ -108,8 +112,14 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
     const link = await stripe.accountLinks.create({
       account,
       type: "account_onboarding",
-      return_url: new URL("/#/portefeuille/hote", origin).href,
-      refresh_url: new URL("/#/portefeuille/hote", origin).href,
+      return_url: new URL(
+        returnTo === "application" ? "/#/candidature" : "/#/portefeuille/hote",
+        origin,
+      ).href,
+      refresh_url: new URL(
+        returnTo === "application" ? "/#/candidature" : "/#/portefeuille/hote",
+        origin,
+      ).href,
     });
     await scheduleHostSettlements(db, host);
     res.json({ url: link.url });

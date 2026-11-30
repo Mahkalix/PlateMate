@@ -12,6 +12,7 @@ export function HomeNavLinks({ onNavigate }: { onNavigate?: () => void }) {
       href={to}
       aria-current={
         window.location.hash === to ||
+        (to === "#/devenir-hote" && window.location.hash === "#/candidature") ||
         (to === "#accueil" && !window.location.hash.startsWith("#/"))
           ? "page"
           : undefined
