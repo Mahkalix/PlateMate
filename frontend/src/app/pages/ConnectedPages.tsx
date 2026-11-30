@@ -82,6 +82,9 @@ type Meal = {
   hostId?: string;
   hostFirstName?: string;
   hostLastInitial?: string;
+  hostPublicInterests?: string[];
+  hostRating?: number | null;
+  hostMealsHosted?: number;
   slotId: string;
   title: string;
   startsAt: string;
@@ -148,10 +151,12 @@ export function Shell({
   title,
   children,
   name,
+  toolbarActions,
 }: {
   title: string;
   children: ReactNode;
   name?: string;
+  toolbarActions?: ReactNode;
 }) {
   const session = useSession();
   name = session.draftName || session.profile?.firstName || name;
@@ -203,20 +208,26 @@ export function Shell({
               </nav>
             </div>
             {!wallet && (
-              <nav className="pm-account__role" aria-label="Choisir mon espace">
-                <a
-                  href={`#/${meals ? "mes-repas" : "mon-profil"}/invite`}
-                  aria-current={role === "invite" ? "page" : undefined}
+              <div className="pm-account__toolbar-row">
+                <nav
+                  className="pm-account__role"
+                  aria-label="Choisir mon espace"
                 >
-                  Je suis invité
-                </a>
-                <a
-                  href={`#/${meals ? "mes-repas" : "mon-profil"}/hote`}
-                  aria-current={role === "hote" ? "page" : undefined}
-                >
-                  J’invite
-                </a>
-              </nav>
+                  <a
+                    href={`#/${meals ? "mes-repas" : "mon-profil"}/invite`}
+                    aria-current={role === "invite" ? "page" : undefined}
+                  >
+                    Je suis invité
+                  </a>
+                  <a
+                    href={`#/${meals ? "mes-repas" : "mon-profil"}/hote`}
+                    aria-current={role === "hote" ? "page" : undefined}
+                  >
+                    J’invite
+                  </a>
+                </nav>
+                {toolbarActions}
+              </div>
             )}
           </>
         )}
@@ -903,7 +914,19 @@ export function ConnectedMeals({ host = false }: { host?: boolean }) {
     bookings.reload();
   };
   return (
-    <Shell title={host ? "Les repas que j'accueille" : "Mes repas invités"}>
+    <Shell
+      title={host ? "Les repas que j'accueille" : "Mes repas invités"}
+      toolbarActions={
+        host && state.data?.isHost ? (
+          <a
+            className="pm-button pm-button--yellow pm-history__create"
+            href="#/creer-repas"
+          >
+            Créer un repas <img src="/account/2ea4d.svg" alt="" />
+          </a>
+        ) : undefined
+      }
+    >
       {!state.data || !bookings.data ? (
         <LoadState error={state.error || bookings.error} retry={reload} />
       ) : (
@@ -919,12 +942,6 @@ export function ConnectedMeals({ host = false }: { host?: boolean }) {
           )}
           {host && state.data.isHost && (
             <>
-              <a
-                className="pm-button pm-button--yellow pm-history__create"
-                href="#/creer-repas"
-              >
-                Créer un repas <img src="/account/2ea4d.svg" alt="" />
-              </a>
               <MealDraftList />
             </>
           )}
@@ -936,62 +953,86 @@ export function ConnectedMeals({ host = false }: { host?: boolean }) {
                   ["past", "Passés"],
                   ["cancelled", "Annulés et remboursés"],
                 ] as const
-              ).map(([section, title]) => (
-                <section className="pm-meals__section" key={section}>
-                  <h2>{title}</h2>
-                  {!state.data!.sections[section].length && (
-                    <MealEmpty
-                      title={
-                        section === "upcoming"
-                          ? "Aucun repas à venir"
-                          : section === "past"
-                            ? "Aucun repas passé"
-                            : "Aucun repas annulé"
-                      }
-                      description={
-                        section === "upcoming"
-                          ? host
-                            ? "Proposez votre prochain repas et accueillez vos convives."
-                            : "Vous n’avez pas encore de table réservée. Trouvez un hôte qui partage vos centres d’intérêt."
-                          : section === "past"
-                            ? "Vos repas passés apparaîtront ici."
-                            : "Les repas annulés et leurs remboursements apparaîtront ici."
-                      }
-                      icon={
-                        section === "upcoming"
-                          ? "58e08"
-                          : section === "past"
-                            ? "e0d5a"
-                            : "76507"
-                      }
-                      href={
-                        section === "upcoming" && !host
-                          ? "#/explorer"
-                          : undefined
-                      }
-                      action="Explorer les expériences"
-                    />
-                  )}
-                  {state.data!.sections[section].length > 0 && (
-                    <div
-                      className={
-                        section === "upcoming" && !host
-                          ? "pm-history__reservations"
-                          : "pm-history__list"
-                      }
-                    >
-                      {state.data!.sections[section].map((meal) => (
-                        <MealCard
-                          key={meal.id || meal.slotId}
-                          meal={meal}
-                          host={host}
-                          section={section}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              ))}
+              )
+                .filter(([section]) => !host || section !== "cancelled")
+                .map(([section, title]) => (
+                  <section className="pm-meals__section" key={section}>
+                    <h2>{title}</h2>
+                    {host &&
+                      section === "upcoming" &&
+                      state.data!.sections.upcoming[0] && (
+                        <p className="pm-history__next">
+                          Prochain repas :{" "}
+                          <button
+                            type="button"
+                            className="pm-history__link"
+                            onClick={() =>
+                              document
+                                .getElementById(
+                                  `meal-${state.data!.sections.upcoming[0].slotId}`,
+                                )
+                                ?.scrollIntoView({ block: "center" })
+                            }
+                          >
+                            {state.data!.sections.upcoming[0].title}
+                          </button>
+                        </p>
+                      )}
+                    {!state.data!.sections[section].length && (
+                      <MealEmpty
+                        title={
+                          section === "upcoming"
+                            ? "Aucun repas à venir"
+                            : section === "past"
+                              ? "Aucun repas passé"
+                              : "Aucun repas annulé"
+                        }
+                        description={
+                          section === "upcoming"
+                            ? host
+                              ? "Proposez votre prochain repas et accueillez vos convives."
+                              : "Vous n’avez pas encore de table réservée. Trouvez un hôte qui partage vos centres d’intérêt."
+                            : section === "past"
+                              ? "Vos repas passés apparaîtront ici."
+                              : "Les repas annulés et leurs remboursements apparaîtront ici."
+                        }
+                        icon={
+                          section === "upcoming"
+                            ? "58e08"
+                            : section === "past"
+                              ? "e0d5a"
+                              : "76507"
+                        }
+                        href={
+                          section === "upcoming" && !host
+                            ? "#/explorer"
+                            : undefined
+                        }
+                        action="Explorer les expériences"
+                      />
+                    )}
+                    {state.data!.sections[section].length > 0 && (
+                      <div
+                        className={
+                          section === "upcoming" && !host
+                            ? "pm-history__reservations"
+                            : "pm-history__list"
+                        }
+                      >
+                        {state.data!.sections[section].map((meal) => (
+                          <MealCard
+                            key={meal.id || meal.slotId}
+                            meal={meal}
+                            host={host}
+                            section={section}
+                            bookings={bookings.data!.items}
+                            after={reload}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                ))}
             </div>
           )}
           {offset > 0 && (
@@ -1003,19 +1044,6 @@ export function ConnectedMeals({ host = false }: { host?: boolean }) {
             <button onClick={() => setOffset(offset + 50)}>
               Repas suivants
             </button>
-          )}
-          {bookings.data.items.length > 0 && (
-            <section className="pm-meals__section" id="booking-requests">
-              <h2>{host ? "Gérer les demandes" : "Mes réservations"}</h2>
-              {bookings.data.items.map((booking) => (
-                <BookingActions
-                  key={booking.id}
-                  booking={booking}
-                  host={host}
-                  after={reload}
-                />
-              ))}
-            </section>
           )}
         </>
       )}
@@ -1059,13 +1087,26 @@ function MealCard({
   meal,
   host,
   section,
+  bookings,
+  after,
 }: {
   meal: Meal;
   host: boolean;
   section: "upcoming" | "past" | "cancelled";
+  bookings: Booking[];
+  after: () => void;
 }) {
   const [showGuests, setShowGuests] = useState(false);
+  const { profile } = useSession();
+  const commonInterests = (meal.hostPublicInterests || []).filter((interest) =>
+    profile?.publicInterests.includes(interest),
+  ).length;
   const moment = new Date(meal.startsAt);
+  const active = bookings.filter(
+    (booking) =>
+      ["pending", "accepted"].includes(booking.status) &&
+      (host ? booking.slotId === meal.slotId : booking.id === meal.id),
+  );
   const menu =
     meal.hostId && meal.contextId
       ? `#/experience/${encodeURIComponent(meal.hostId)}/${encodeURIComponent(meal.contextId)}`
@@ -1103,7 +1144,24 @@ function MealCard({
                   {meal.hostFirstName?.slice(0, 1)}
                   {meal.hostLastInitial}
                 </span>
-                <strong>{hostName}</strong>
+                <div>
+                  <strong>{hostName}</strong>
+                  <p>
+                    {meal.hostRating != null && (
+                      <>
+                        <img src="/account/6c36e.svg" alt="Note moyenne" />
+                        {meal.hostRating.toLocaleString("fr-FR", {
+                          maximumFractionDigits: 1,
+                        })}{" "}
+                        ·{" "}
+                      </>
+                    )}
+                    {meal.hostMealsHosted != null &&
+                      `${meal.hostMealsHosted} repas partagé${meal.hostMealsHosted === 1 ? "" : "s"} · `}
+                    {commonInterests} intérêt{commonInterests === 1 ? "" : "s"}{" "}
+                    en commun
+                  </p>
+                </div>
               </div>
             )}
             {meal.address && (
@@ -1118,27 +1176,33 @@ function MealCard({
                 )}
               </address>
             )}
-            {menu && (
-              <a className="pm-history__link" href={menu}>
-                Voir le menu
-              </a>
-            )}
+            <div className="pm-history__buttons">
+              {meal.hostId && (
+                <a
+                  className="pm-button pm-button--red"
+                  href={`#/messages/${encodeURIComponent(meal.hostId)}`}
+                >
+                  Écrire à {meal.hostFirstName || "l’hôte"}
+                </a>
+              )}
+              {menu && (
+                <a className="pm-history__link" href={menu}>
+                  Voir le menu
+                </a>
+              )}
+            </div>
           </div>
         </div>
-        {meal.id && (
+        {meal.id && active[0] && (
           <aside className="pm-history__cancellation">
-            <h3>Ma réservation</h3>
-            <button
-              className="pm-history__link"
-              type="button"
-              onClick={() =>
-                document
-                  .getElementById("booking-requests")
-                  ?.scrollIntoView({ behavior: "smooth" })
-              }
-            >
-              Gérer ma réservation
-            </button>
+            <h3>
+              {active[0].status === "accepted" &&
+              active[0].amountCents > 0 &&
+              active[0].paymentIntentStatus !== "paid"
+                ? "Ma réservation"
+                : "Annulation"}
+            </h3>
+            <BookingActions booking={active[0]} host={false} after={after} />
             {["pending", "accepted"].includes(meal.status || "") && (
               <details>
                 <summary>Partage des allergies</summary>
@@ -1150,7 +1214,7 @@ function MealCard({
       </article>
     );
   return (
-    <article className="pm-history__row">
+    <article className="pm-history__row" id={`meal-${meal.slotId}`}>
       <div
         className={
           host && section === "upcoming" ? "pm-history__meal" : undefined
@@ -1184,9 +1248,12 @@ function MealCard({
             </time>
             {hostName && ` · Hôte : ${hostName}`}
             {section === "cancelled" &&
-              ` · ${statusLabel[meal.status || "cancelled"]}`}
+              ` · ${meal.cancelledBy === "host" ? "Annulée par l’hôte" : meal.cancelledBy === "guest" ? "Annulée par vous" : statusLabel[meal.status || "cancelled"]}`}
+            {host &&
+              section === "past" &&
+              ` · ${meal.confirmedPlaces || 0} invité${meal.confirmedPlaces === 1 ? "" : "s"}`}
           </p>
-          {host && (
+          {host && section === "upcoming" && (
             <span
               className={`pm-history__status${meal.capacity && (meal.confirmedPlaces || 0) >= meal.capacity ? " is-full" : ""}`}
             >
@@ -1205,7 +1272,19 @@ function MealCard({
           <summary className="pm-button pm-button--outline">
             Voir les invités
           </summary>
-          {showGuests && <Guests slotId={meal.slotId} />}
+          {showGuests && (
+            <>
+              <Guests slotId={meal.slotId} />
+              {active.map((booking) => (
+                <BookingActions
+                  key={booking.id}
+                  booking={booking}
+                  host
+                  after={after}
+                />
+              ))}
+            </>
+          )}
         </details>
       )}
       {host && section === "past" && (
@@ -1219,6 +1298,7 @@ function MealCard({
       {!host &&
         section === "past" &&
         meal.id &&
+        ["accepted", "completed"].includes(meal.status || "") &&
         (meal.myRating ? (
           <span
             className="pm-history__rating"
@@ -1244,6 +1324,27 @@ function MealCard({
             currency: "EUR",
           })}
         </span>
+      )}
+      {section === "past" && active.length > 0 && (
+        <details className="pm-history__manage">
+          <summary className="pm-history__link">
+            {host ? "Gérer les réservations" : "Gérer ma réservation"}
+          </summary>
+          {active.map((booking) => (
+            <BookingActions
+              key={booking.id}
+              booking={booking}
+              host={host}
+              after={after}
+            />
+          ))}
+          {!host && meal.id && (
+            <details>
+              <summary>Partage des allergies</summary>
+              <AllergyConsent bookingId={meal.id} />
+            </details>
+          )}
+        </details>
       )}
     </article>
   );
@@ -1273,17 +1374,6 @@ function Guests({ slotId }: { slotId: string }) {
       {state.data.pendingRequests > 0 && (
         <p>{state.data.pendingRequests} demandes en attente.</p>
       )}
-      <button
-        className="pm-history__link"
-        type="button"
-        onClick={() =>
-          document
-            .getElementById("booking-requests")
-            ?.scrollIntoView({ behavior: "smooth" })
-        }
-      >
-        Gérer les demandes
-      </button>
     </div>
   );
 }
@@ -1310,12 +1400,23 @@ function BookingActions({
           : ["cancelled"]
         : [];
   return (
-    <article className="pm-form-card">
-      <h3>{b.contextTitle}</h3>
+    <article className="pm-history__booking-controls" data-booking-id={b.id}>
+      {host && <h4>{b.counterpartName}</h4>}
       <p>
-        {b.counterpartName} à {b.partySize} personnes à {statusLabel[b.status]}
+        {b.partySize} place{b.partySize === 1 ? "" : "s"}
+        {host && ` · ${statusLabel[b.status]}`}
       </p>
-      {actions.length > 0 && (
+      {!host && b.paymentIntentStatus === "paid" && (
+        <p>
+          Paiement enregistré :{" "}
+          {(b.amountCents / 100).toLocaleString("fr-FR", {
+            style: "currency",
+            currency: "EUR",
+          })}
+          . En cas d’annulation, il sera recrédité sur votre portefeuille.
+        </p>
+      )}
+      {host && actions.length > 0 && (
         <ActionForm
           after={after}
           submit={(data) =>
@@ -1346,6 +1447,29 @@ function BookingActions({
           </label>
         </ActionForm>
       )}
+      {!host && actions.length > 0 && (
+        <details className="pm-history__cancel">
+          <summary className="pm-history__link">Annuler</summary>
+          <ActionForm
+            after={after}
+            submitLabel="Confirmer l’annulation"
+            success="Réservation annulée."
+            submit={() =>
+              api(
+                `/bookings/${b.id}/status`,
+                json("PATCH", { status: "cancelled" }),
+              )
+            }
+          >
+            <p>
+              Annuler votre réservation pour « {b.contextTitle} » le{" "}
+              {date(b.startsAt)} ?
+              {b.paymentIntentStatus === "paid" &&
+                ` Le paiement de ${(b.amountCents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" })} sera recrédité sur votre portefeuille.`}
+            </p>
+          </ActionForm>
+        </details>
+      )}
       {host && b.status === "accepted" && <SharedAllergies bookingId={b.id} />}
       {!host &&
         b.status === "accepted" &&
@@ -1354,6 +1478,7 @@ function BookingActions({
           <ActionForm
             after={after}
             success="Paiement enregistré."
+            submitLabel="Payer avec mon portefeuille"
             submit={() =>
               api(`/bookings/${b.id}/payment-intent`, { method: "POST" })
             }

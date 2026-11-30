@@ -177,6 +177,10 @@ it("profile statistics count only the owner's completed meals and known cuisines
 });
 it("meals include unbooked slots, isolate accounts and reveal address only while accepted", async () => {
   const { api, host, guest, other, booking, slot } = await fixture();
+  await pool.query(
+    "UPDATE profiles SET details=jsonb_set(details,'{publicInterests}','[\"jazz\"]'::jsonb) WHERE user_id=$1",
+    [host.id],
+  );
   const meals = (auth: string, view = "guest") =>
     api
       .get("/me/meals?view=" + view)
@@ -190,6 +194,13 @@ it("meals include unbooked slots, isolate accounts and reveal address only while
   expect(
     (await meals(guest.auth)).body.sections.upcoming[0].address,
   ).toBeNull();
+  const pendingMeal = (await meals(guest.auth)).body.sections.upcoming[0];
+  expect(pendingMeal).toMatchObject({
+    hostPublicInterests: ["jazz"],
+    hostRating: null,
+    hostMealsHosted: 0,
+  });
+  expect(JSON.stringify(pendingMeal)).not.toContain("arachide");
   await api
     .patch(`/bookings/${booking}/status`)
     .set("Authorization", host.auth)
