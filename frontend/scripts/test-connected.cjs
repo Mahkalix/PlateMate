@@ -19,6 +19,7 @@ let submittedFeedback = null, reportCount = 0;
 let payoutRequested = false;
 let walletRefreshCount = 0;
 let checkoutRequests = [], checkoutPaid = false;
+let hostRequestsScenario = false, guestPaymentRequests = 0;
 let browser, web, ws;
 const hostId = '11111111-1111-4111-8111-111111111111';
 const messages = [{ id: '1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString(),readAt:null }];
@@ -26,6 +27,13 @@ const contextId = '22222222-2222-4222-8222-222222222222';
 const slotId = '33333333-3333-4333-8333-333333333333';
 const bookingId = '44444444-4444-4444-8444-444444444444';
 const startsAt = new Date(Date.now() + 86400000).toISOString();
+const pendingHostRequest = '88888888-8888-4888-8888-888888888881';
+const pastHostSlot = '77777777-7777-4777-8777-777777777779';
+const hostRequests = [
+  {id:pendingHostRequest,slotId,contextTitle:'Repas publié',counterpartName:'Alex',startsAt,partySize:2,status:'pending',amountCents:0,paymentIntentStatus:'none'},
+  {id:'88888888-8888-4888-8888-888888888882',slotId,contextTitle:'Repas publié',counterpartName:'Sacha',startsAt,partySize:2,status:'accepted',amountCents:0,paymentIntentStatus:'simulated'},
+  {id:'88888888-8888-4888-8888-888888888883',slotId:pastHostSlot,contextTitle:'Repas hôte passé',counterpartName:'Léa',startsAt:new Date(Date.now()-86400000).toISOString(),partySize:1,status:'accepted',amountCents:0,paymentIntentStatus:'simulated'},
+];
 const walletBookings = Array.from({length:8},(_,index) => ({ id: index === 0 ? bookingId : `44444444-4444-4444-8444-${String(index).padStart(12,'0')}`, slotId:`55555555-5555-4555-8555-${String(index).padStart(12,'0')}`,contextTitle:`Table de test ${index+1}`, startsAt:new Date(Date.now()-index*86400000).toISOString(),partySize:2,status:index === 7 ? 'cancelled' : 'completed' }));
 const walletStates = ['pending','transferred','paid','paid','pending','pending','paid'];
 const card = { hostId, contextId, contextTitle: 'Repas de test', firstName: 'Camille', publicInterests:['Jazz'], city: 'Grenoble', kind: 'dîner', ambience: 'calme', contributionCents: 0, slots: [{ id: slotId, startsAt, remainingPlaces: 4 }] };
@@ -39,6 +47,9 @@ const backend = createServer(async (req, res) => {
   if (failure) return send({ error: 'api_unavailable' }, 503);
   if (route === '/public/explorer') return send({ items: [card], total: 1, nextOffset: null });
   if (req.headers.authorization !== 'Bearer fixture-token' || !loggedIn) return send({ error: 'unauthorized' }, 401);
+  const hostRequest = hostRequests.find(request=>route===`/bookings/${request.id}/status`);
+  if(hostRequest && req.method==='PATCH') { hostRequest.status=body.status;return send(hostRequest); }
+  if(hostRequests.some(request=>route===`/bookings/${request.id}/shared-allergies`)) return send({allergies:null});
   if (route === '/auth/logout') { loggedIn = false; res.writeHead(204).end(); return; }
   if (route === '/me') return send({ id: 'fixture-user', email: 'test@example.invalid' });
   if (route === '/me/profile') { if (req.method === 'PUT') profile = body; return send({ profile }); }
@@ -91,7 +102,7 @@ const backend = createServer(async (req, res) => {
   if (route === '/me/host/settlements/refresh') { walletRefreshCount++; return send({ queued:true },202); }
   if (route === '/me/host/payouts') { const queuedCents=payoutRequested ? 0 : 6375; payoutRequested=true; return send({ queuedCents },202); }
   if (route === `/profiles/${hostId}/reviews`) return send({ items: [], nextOffset: null });
-  if (route === `/me/slots/${slotId}/guests`) return send({ guests: [{ firstName: 'Alex', partySize: 2 }], pendingRequests: 1 });
+  if (route === `/me/slots/${slotId}/guests`) return send(hostRequestsScenario ? { guests:hostRequests.filter(request=>request.slotId===slotId && ['accepted','completed'].includes(request.status)).map(request=>({firstName:request.counterpartName,partySize:request.partySize})),pendingRequests:hostRequests.filter(request=>request.slotId===slotId&&request.status==='pending').length } : { guests: [{ firstName: 'Alex', partySize: 2 }], pendingRequests: 1 });
   if (route === '/me/contexts') { published = { slotId, title: body.title, startsAt: body.slots[0].startsAt, capacity: body.slots[0].capacity, confirmedPlaces: 0, pendingRequests: 0 }; return send({ id: contextId }, 201); }
   if (route === '/explorer') {
     explorerDate = url.searchParams.get('date');
@@ -106,11 +117,12 @@ const backend = createServer(async (req, res) => {
     return send({ items: profile && !emptyCatalogue ? [card] : [], total: profile && !emptyCatalogue ? 1 : 0, nextOffset: null });
   }
   if (route === `/profiles/${hostId}/contexts/${contextId}`) return send(card);
-  if (route === '/bookings' && req.method === 'POST') { assert.equal(body.slotId, slotId); booking = { id: bookingId, slotId, contextId, hostId, hostFirstName: 'Camille', hostLastInitial: 'D', status: 'pending', partySize: body.partySize, title: card.contextTitle, contextTitle: card.contextTitle, counterpartName: 'Camille', startsAt }; return send(booking, 201); }
-  if (route === `/bookings/${bookingId}/status`) { booking.status = body.status; return send(booking); }
+  if (route === '/bookings' && req.method === 'POST') { assert.equal(body.slotId, slotId); booking = { id: bookingId, slotId, contextId, hostId, hostFirstName: 'Camille', hostLastInitial: 'D',hostRating:4.8,hostMealsHosted:3,hostPublicInterests:['randonnée'], status: 'pending', partySize: body.partySize,amountCents:500,paymentIntentStatus:'none', title: card.contextTitle, contextTitle: card.contextTitle, counterpartName: 'Camille', startsAt }; return send(booking, 201); }
+  if(route === `/bookings/${bookingId}/payment-intent`) { guestPaymentRequests++;booking.paymentIntentStatus='paid';return send({paymentIntentStatus:'paid'}); }
+  if (route === `/bookings/${bookingId}/status`) { booking.status = body.status;if(body.status==='cancelled') { booking.cancelledBy='guest';if(booking.paymentIntentStatus==='paid') {booking.paymentIntentStatus='refunded';booking.refundedCents=booking.amountCents;} } return send(booking); }
   if (route === `/bookings/${bookingId}/allergy-consent`) { if (req.method === 'PUT') shared = body.consent; return send({ consent: shared ? { allergies: [] } : null }); }
-  if (route === '/me/meals') return send({ isHost, sections: { upcoming: url.searchParams.get('view') === 'host' ? (published ? [published] : []) : booking && booking.status !== 'cancelled' ? [booking] : [], past: [], cancelled: booking?.status === 'cancelled' ? [booking] : [] }, limit: 50, offset: 0 });
-  if (route === '/me/bookings') return send({ items: url.searchParams.get('view') === 'host' ? isHost ? walletBookings.map((item,index) => index === 0 && walletRefreshCount ? {...item,contextTitle:'Table de test 1 actualisée'} : item) : [] : booking ? [booking] : [] });
+  if (route === '/me/meals') return send(hostRequestsScenario && url.searchParams.get('view')==='host' ? {isHost,sections:{upcoming:[{...published,confirmedPlaces:hostRequests.filter(request=>request.slotId===slotId&&request.status==='accepted').reduce((total,request)=>total+request.partySize,0)}],past:[{slotId:pastHostSlot,title:'Repas hôte passé',startsAt:hostRequests[2].startsAt,capacity:4,confirmedPlaces:1}],cancelled:[]},limit:50,offset:0} : { isHost, sections: { upcoming: url.searchParams.get('view') === 'host' ? (published ? [published] : []) : booking && booking.status !== 'cancelled' ? [booking] : [], past: [], cancelled: booking?.status === 'cancelled' ? [booking] : [] }, limit: 50, offset: 0 });
+  if (route === '/me/bookings') return send({ items: url.searchParams.get('view') === 'host' ? isHost ? hostRequestsScenario ? hostRequests : walletBookings.map((item,index) => index === 0 && walletRefreshCount ? {...item,contextTitle:'Table de test 1 actualisée'} : item) : [] : booking ? [booking] : [] });
   send({ error: 'not_found' }, 404);
 });
 
@@ -458,10 +470,23 @@ const backend = createServer(async (req, res) => {
   await until('document.body.textContent.includes("Votre repas est publié")');
   assert.equal(published.title, 'Repas publié');
   assert.equal(publicationCount, 1);
+  hostRequestsScenario = true;
   await go('mes-repas/hote');
   await until('!!document.querySelector(".pm-history__guests summary")');
+  await captureAudit('meals-host-populated');
+  assert.equal(await ev('document.body.textContent.includes("Gérer les demandes")'),false);
+  assert.equal(await ev('document.querySelectorAll(".pm-meals__section").length'),2);
+  await ev('document.querySelector(".pm-history__guests summary").click()');
+  await until('document.body.textContent.includes("Sacha · 2 places")');
+  await ev(`{const select=document.querySelector('[data-booking-id="${pendingHostRequest}"] select');select.value='accepted';select.form.requestSubmit();}`);
+  await until('document.querySelector(".pm-history__status")?.textContent.includes("4/6")');
+  assert.equal(hostRequests[0].status,'accepted');
   await ev('document.querySelector(".pm-history__guests summary").click()');
   await until('document.body.textContent.includes("Alex · 2 places")');
+  await ev(`{document.querySelector('.pm-history__manage').open=true;const select=document.querySelector('[data-booking-id="${hostRequests[2].id}"] select');select.value='completed';select.form.requestSubmit();}`);
+  await until('document.body.textContent.includes("Repas hôte passé") && !document.querySelector(".pm-history__manage")');
+  assert.equal(hostRequests[2].status,'completed');
+  hostRequestsScenario = false;
   await go('messages/' + hostId);
   await until('document.body.textContent.includes("Bonjour, bienvenue à ma table.")');
   await until('!!document.querySelector(".pm-messages__meal")');
@@ -631,7 +656,8 @@ const backend = createServer(async (req, res) => {
   assert.equal(booking.partySize, 1);
   await go('mes-repas/invite'); await until('!!document.querySelector("[name=share]")');
   assert.equal(await ev('document.querySelector(".pm-history__confirmed").textContent.trim()'), 'En attente');
-  assert.equal(await ev('document.querySelector(".pm-history__booking a").getAttribute("href")'), '#/experience/' + hostId + '/' + contextId);
+  assert.equal(await ev(`document.querySelector('.pm-history__booking a[href^="#/experience/"]').getAttribute('href')`), '#/experience/' + hostId + '/' + contextId);
+  assert.equal(await ev(`document.querySelector('.pm-history__booking a[href^="#/messages/"]').getAttribute('href')`),'#/messages/' + hostId);
   if (process.env.PM_QA_DIR) {
     await cmd('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
     const shot = await cmd('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
@@ -642,11 +668,19 @@ const backend = createServer(async (req, res) => {
   await cmd('Page.reload');
   await until('document.body.textContent.includes("Confirmé")');
   assert.equal(await ev('document.querySelector("address").textContent.includes("12 rue de test")'), true);
+  await ev('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Payer avec mon portefeuille")).click()');
+  await until('document.body.textContent.includes("Paiement enregistré :")');
+  assert.equal(guestPaymentRequests,1);
+  assert.equal(booking.paymentIntentStatus,'paid');
+  assert.equal(await ev('document.querySelectorAll(".pm-history__booking-controls").length'),1,'one set of actions per reservation');
+  await captureAudit('meals-guest-accepted');
+  await ev('document.querySelector(".pm-history__cancellation > details").open=true');
   await until('!!document.querySelector("[name=share]")');
   assert.equal(await ev('document.querySelector("[name=share]").checked'), false);
-  await ev('const select=document.querySelector("[name=status]"); select.value="cancelled"; select.form.requestSubmit()');
+  await ev('document.querySelector(".pm-history__cancel").open=true;[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Confirmer l’annulation")).click()');
   await until('!document.querySelector("[name=status]") && document.body.textContent.includes("Annulée")');
   assert.equal(booking.status, 'cancelled');
+  await until('document.querySelector(".pm-history__refund")?.textContent.includes("5,00")');
   for (const width of [1440,390]) { await cmd('Emulation.setDeviceMetricsOverride', { width,height:900,deviceScaleFactor:1,mobile:false }); assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0); }
   failure = true; await go('explorer'); await until('!!document.querySelector("[role=alert]")');
   failure = false; await ev('[...document.querySelectorAll("button")].find(b=>b.textContent==="Réessayer").click()'); await until('document.body.textContent.includes("Repas de test")');
