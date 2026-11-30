@@ -1,6 +1,7 @@
 import { walletRoutes } from "./wallet.js";
 import { mealRoutes } from "./meals.js";
 import { feedbackRoutes } from "./feedback.js";
+import { hostApplicationRoutes } from "./host-application.js";
 import { accountRoutes } from "./account.js";
 import { Router } from "express";
 import { socialController } from "../controllers/social.js";
@@ -88,5 +89,6 @@ export function authRoutes(db: pg.Pool) {
   router.delete("/me/account", c.authenticated, social.erase);
   router.use(walletRoutes(db, c.authenticated));
   router.use(accountRoutes(db, c.authenticated));
+  router.use(hostApplicationRoutes(db, c.authenticated));
   return router;
 }

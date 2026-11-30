@@ -85,6 +85,13 @@ export class SocialRepository {
         [me],
       )
     ).rows;
+    personal.hostApplication =
+      (
+        await this.db.query(
+          "SELECT details,step,submitted_at,terms_version,charter_version,updated_at FROM host_applications WHERE user_id=$1",
+          [me],
+        )
+      ).rows[0] ?? null;
     return personal;
   }
   async erase(me: string) {

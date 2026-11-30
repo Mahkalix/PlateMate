@@ -5,6 +5,7 @@ import { PreferenceChoices } from "../components/PreferenceChoices";
 import { useSession } from "../Session";
 import { api, json, errorMessage } from "../api";
 import { emptyProfile, suggestions, type Profile } from "../profile";
+import { hasHostIntent, clearHostIntent } from "../navigation";
 
 export function ProfileWizard() {
   const session = useSession();
@@ -274,12 +275,22 @@ export function ProfileWizard() {
               </p>
             </div>
             <div className="pm-confirmation__actions">
-              <a className="pm-button pm-button--red" href="#/explorer">
+              {hasHostIntent() && (
+                <a className="pm-button pm-button--red" href="#/candidature">
+                  Continuer ma candidature hôte
+                </a>
+              )}
+              <a
+                className="pm-button pm-button--red"
+                href="#/explorer"
+                onClick={clearHostIntent}
+              >
                 Explorer les expériences
               </a>
               <a
                 className="pm-button pm-button--outline"
                 href="#/mon-profil/invite"
+                onClick={clearHostIntent}
               >
                 Mon profil
               </a>
