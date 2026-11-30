@@ -109,7 +109,7 @@ const backend = createServer(async (req, res) => {
   if (route === `/bookings/${bookingId}/status`) { booking.status = body.status; return send(booking); }
   if (route === `/bookings/${bookingId}/allergy-consent`) { if (req.method === 'PUT') shared = body.consent; return send({ consent: shared ? { allergies: [] } : null }); }
   if (route === '/me/meals') return send({ isHost, sections: { upcoming: url.searchParams.get('view') === 'host' ? (published ? [published] : []) : booking && booking.status !== 'cancelled' ? [booking] : [], past: [], cancelled: booking?.status === 'cancelled' ? [booking] : [] }, limit: 50, offset: 0 });
-  if (route === '/me/bookings') return send({ items: url.searchParams.get('view') === 'host' ? walletBookings.map((item,index) => index === 0 && walletRefreshCount ? {...item,contextTitle:'Table de test 1 actualisée'} : item) : booking ? [booking] : [] });
+  if (route === '/me/bookings') return send({ items: url.searchParams.get('view') === 'host' ? isHost ? walletBookings.map((item,index) => index === 0 && walletRefreshCount ? {...item,contextTitle:'Table de test 1 actualisée'} : item) : [] : booking ? [booking] : [] });
   send({ error: 'not_found' }, 404);
 });
 
@@ -153,6 +153,7 @@ const backend = createServer(async (req, res) => {
       await until('[...document.images].every(image => image.complete && image.naturalWidth > 0)');
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,name + ' at ' + width);
       if(process.env.PM_QA_DIR) {
+        fs.mkdirSync(process.env.PM_QA_DIR,{recursive:true});
         const svgGeometry=await ev(`[...document.images].filter(image=>image.currentSrc.endsWith('.svg') && image.getBoundingClientRect().width>0).map(image=>({src:new URL(image.currentSrc).pathname,width:image.getBoundingClientRect().width,height:image.getBoundingClientRect().height}))`);
         for(const asset of svgGeometry) {
           const assetPath=path.join(__dirname,'../public',asset.src);
@@ -162,7 +163,6 @@ const backend = createServer(async (req, res) => {
         }
         fs.writeFileSync(path.join(process.env.PM_QA_DIR,name+'-'+width+'-svg.json'),JSON.stringify(svgGeometry,null,2));
         console.log('Capture',name,width,await ev('document.documentElement.scrollHeight'));
-        fs.mkdirSync(process.env.PM_QA_DIR,{recursive:true});
         const {cssContentSize}=await cmd('Page.getLayoutMetrics');
         const shot=await cmd('Page.captureScreenshot',name === 'home' ? {format:'png',captureBeyondViewport:false} : {format:'png',captureBeyondViewport:true,clip:{...cssContentSize,scale:1}});
         fs.writeFileSync(path.join(process.env.PM_QA_DIR,name+'-'+width+'.png'),Buffer.from(shot.data,'base64'));
@@ -234,6 +234,12 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelector(".pm-confirmation__icon img").getBoundingClientRect().width'),32);
   assert.equal(profile.firstName, 'Alex'); assert.equal(profile.consent, false);
   assert.deepEqual(profile.languages, ['français']); assert.deepEqual(profile.affinities, ['randonnée']);
+  await go('mes-repas/invite');
+  await until('document.body.textContent.includes("Aucun repas à venir")');
+  await captureAudit('meals-empty-guest');
+  await go('mes-repas/hote');
+  await until('document.body.textContent.includes("Devenez hôte")');
+  await captureAudit('meals-empty-host');
   await go('mon-profil/invite');
   await until('document.querySelector("[name=firstName]")?.value === "Alex"');
   assert.equal(await ev('document.querySelector("[name=firstName]").matches(":disabled")'), true);
@@ -380,6 +386,24 @@ const backend = createServer(async (req, res) => {
   await until('!!document.querySelector(".pm-create [name=title]")');
   assert.equal(await ev('document.querySelector("[name=capacity]").value'),'6');
   assert.equal(await ev('document.querySelector("[name=contribution]").value'),'25.5');
+  assert.equal(await ev('document.querySelectorAll(".pm-create__course-slot:not(.pm-create__cover-upload)").length'),4);
+  await captureAudit('creation-empty');
+  await ev('document.querySelector(\'[aria-label="Ajouter dessert"]\').click()');
+  await until('document.querySelector(".pm-create__dish select")?.value === "dessert"');
+  await until('document.activeElement === document.querySelector(".pm-create__dish input")');
+  await ev('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Retirer ce plat")).click()');
+  assert.equal(await ev('document.querySelectorAll(".pm-create__course-slot:not(.pm-create__cover-upload)").length'),4);
+  await ev(`(async () => {
+    const canvas=document.createElement('canvas');canvas.width=16;canvas.height=16;
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    const input=document.querySelector('[aria-label="Photo plat"]');
+    const transfer=new DataTransfer();transfer.items.add(new File([blob],'dish.png',{type:'image/png'}));
+    input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+  })()`);
+  await until('!!document.querySelector(".pm-create__dish .pm-photo-input > img")');
+  assert.equal(await ev('document.querySelector(".pm-create__dish select").value'),'main');
+  await ev('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Retirer ce plat")).click()');
+  assert.equal(await ev('document.querySelectorAll(".pm-create__course-slot:not(.pm-create__cover-upload)").length'),4);
   await ev(`{
     for (const [name,value] of Object.entries({title:'Repas publié',kind:'française',ambience:'calme',languages:'fr',date:'2099-01-01',time:'19:00',street:'12 rue de test',postalCode:'38000',city:'Grenoble'})) {
       const input = document.querySelector('[name='+name+']');
@@ -401,12 +425,12 @@ const backend = createServer(async (req, res) => {
     const canvas = document.createElement('canvas'); canvas.width = 16; canvas.height = 16;
     const context = canvas.getContext('2d'); context.fillStyle = '#236d77'; context.fillRect(0,0,16,16);
     const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    for (const input of document.querySelectorAll('input[type=file]')) {
+    for (const input of document.querySelectorAll('[aria-label="Photo de couverture"],.pm-create__dish input[type=file]')) {
       const transfer = new DataTransfer(); transfer.items.add(new File([blob],'meal.png',{type:'image/png'}));
       input.files = transfer.files; input.dispatchEvent(new Event('change',{bubbles:true}));
     }
   })()`);
-  await until('document.querySelectorAll(".pm-photo-input img").length === 2');
+  await until('document.querySelectorAll(".pm-photo-input > img").length === 2');
   await ev('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Enregistrer le brouillon")).click()');
   await until('document.body.textContent.includes("Brouillon enregistré")');
   await go('mes-repas/hote');
@@ -414,7 +438,7 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(\'a[href^="#/creer-repas/"]\').click()');
   await until('document.querySelector("[name=title]")?.value === "Repas publié"');
   assert.equal(await ev('document.querySelector(".pm-create__dish input").value'), 'Gratin maison');
-  assert.equal(await ev('document.querySelectorAll(".pm-photo-input img").length'), 2);
+  assert.equal(await ev('document.querySelectorAll(".pm-photo-input > img").length'), 2);
   for (const width of [1440,390]) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
     assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, 'meal creation at ' + width + ' ' + await ev('JSON.stringify([...document.querySelectorAll(".pm-create *")].filter(el=>el.getBoundingClientRect().right>document.documentElement.clientWidth).map(el=>[el.tagName,el.className,el.getBoundingClientRect().right]).slice(0,8))'));

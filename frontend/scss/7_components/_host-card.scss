@@ -33,6 +33,28 @@
     height: 101.25%;
     object-fit: cover;
   }
+  &__placeholder {
+    position: absolute;
+    top: 28%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: none;
+  }
+  &--empty &__frame {
+    background: #f3f3f4;
+  }
+  &__initial {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 89 / 105;
+    margin-bottom: 1cqw;
+    color: #444754;
+    background: #e1e3e7;
+    font:
+      700 9cqw/1 "DM Sans",
+      sans-serif;
+  }
   // The Figma paper cutout is mirrored around its top-left origin.
   &__paper {
     position: absolute;
@@ -129,7 +151,7 @@
     img {
       width: 2.4rem;
       height: 2.4rem;
-      transform: rotate(180deg);
+      transform: none;
     }
   }
   // Le PNG comprend déjà l’inclinaison du ruban.

@@ -34,11 +34,13 @@ export function PhotoInput({
   value,
   onChange,
   onBusyChange,
+  icon,
 }: {
   label: string;
   value: string | null;
   onChange: (photo: string | null) => void;
   onBusyChange?: (busy: boolean) => void;
+  icon?: string;
 }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
@@ -47,6 +49,7 @@ export function PhotoInput({
     <div className="pm-photo-input">
       {value && <img src={value} alt={label} />}
       <label htmlFor={id}>
+        {icon && !value && <img src={icon} alt="" />}
         {busy
           ? "Préparation…"
           : value
