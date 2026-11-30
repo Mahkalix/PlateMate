@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { WalletTopUp, clearTopUpAttempt } from "../components/WalletTopUp";
+import { useSession } from "../Session";
+import { api } from "../api";
 import { HostSettlements } from "./HostWallet";
 import { Shell, LoadState, useLoad } from "./ConnectedPages";
 
@@ -28,16 +31,92 @@ export function WalletPage({ host = false }: { host?: boolean }) {
 }
 
 function GuestWallet() {
+  const { user } = useSession();
   const wallet = useLoad<{ balanceCents: number; entries: Entry[] }>(
     "/me/wallet",
   );
   const [limit, setLimit] = useState(8);
+  const [paymentReturn, setPaymentReturn] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      status: params.get("wallet_topup"),
+      id: params.get("checkout_request"),
+    };
+  });
+  const returnStatus = paymentReturn.status;
+  useEffect(() => {
+    if (returnStatus) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("wallet_topup");
+      url.searchParams.delete("checkout_request");
+      window.history.replaceState(
+        null,
+        "",
+        url.pathname + url.search + url.hash,
+      );
+    }
+    if (
+      returnStatus !== "success" ||
+      !paymentReturn.id ||
+      !/^[0-9a-f-]{36}$/i.test(paymentReturn.id)
+    )
+      return;
+    let active = true;
+    async function check() {
+      try {
+        const status = await api<{ credited: boolean }>(
+          `/me/wallet/checkouts/${paymentReturn.id}`,
+        );
+        if (active && status.credited) {
+          clearTopUpAttempt(user!.id, paymentReturn.id!);
+          wallet.reload();
+          setPaymentReturn((current) => ({ ...current, status: "credited" }));
+        }
+      } catch {
+        /* The refresh button remains available if confirmation is delayed. */
+      }
+    }
+    void check();
+    const timer = window.setInterval(() => {
+      void check();
+    }, 3000);
+    const stop = window.setTimeout(() => window.clearInterval(timer), 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.clearTimeout(stop);
+    };
+  }, [returnStatus, paymentReturn.id, user, wallet.reload]);
   return (
     <>
       {!wallet.data ? (
         <LoadState error={wallet.error} retry={wallet.reload} />
       ) : (
         <>
+          {returnStatus === "credited" && (
+            <p className="pm-wallet__feedback" role="status">
+              Rechargement confirmé. Votre solde est actualisé.
+            </p>
+          )}
+          {returnStatus === "success" && (
+            <p className="pm-wallet__feedback" role="status">
+              Retour de Stripe : votre solde sera actualisé après confirmation
+              du rechargement.{" "}
+              <button
+                type="button"
+                className="pm-history__link"
+                onClick={wallet.reload}
+              >
+                Actualiser mon solde
+              </button>
+            </p>
+          )}
+          {returnStatus === "cancel" && (
+            <p className="pm-wallet__feedback" role="status">
+              Vous avez quitté le rechargement. Vous pouvez reprendre le
+              paiement ou choisir un autre montant.
+            </p>
+          )}
           <div className="pm-wallet__balance">
             <span>Solde disponible</span>
             <strong>{money(wallet.data.balanceCents)}</strong>
@@ -97,6 +176,12 @@ function GuestWallet() {
               )}
             </section>
             <aside className="pm-wallet__notice">
+              <WalletTopUp
+                key={returnStatus === "credited" ? paymentReturn.id : "topup"}
+                onComplete={(id) => {
+                  setPaymentReturn({ status: "success", id });
+                }}
+              />
               <h2>Vos paiements</h2>
               <p>
                 Retrouvez le montant de chaque opération et votre solde

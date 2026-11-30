@@ -6,9 +6,54 @@ import { testStripe } from "../stripe.js";
 import { AuthError } from "../services/auth.js";
 import { Payouts } from "../repositories/payouts.js";
 import { scheduleHostSettlements } from "../services/settlement-queue.js";
+import { walletCheckout } from "../repositories/checkout.js";
+import { rateLimit } from "express-rate-limit";
 export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
   const r = express.Router();
   const payouts = new Payouts(db);
+  r.get("/me/wallet/checkouts/:requestId", auth, async (req, res) => {
+    const requestId = z.uuid().parse(req.params.requestId);
+    const row = (
+      await db.query(
+        `SELECT t.cents AS "amountCents",EXISTS(SELECT 1 FROM wallet_entries e WHERE e.kind='credit' AND e.reference=t.id::text) AS credited FROM wallet_topups t WHERE t.user_id=$1 AND t.request_id=$2 AND t.payment_flow='checkout'`,
+        [res.locals.identity.user.id, requestId],
+      )
+    ).rows[0];
+    if (!row) throw new AuthError(404, "not_found");
+    res.json(row);
+  });
+  r.post(
+    "/me/wallet/checkout",
+    auth,
+    rateLimit({
+      windowMs: 60000,
+      limit: 10,
+      keyGenerator: (_req, res) => res.locals.identity.user.id,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      handler: (_req, res) =>
+        res.status(429).json({ error: "too_many_requests" }),
+    }),
+    async (req, res) => {
+      const { amountCents, requestId } = z
+        .object({
+          amountCents: z.number().int().min(50).max(100000),
+          requestId: z.uuid(),
+        })
+        .strict()
+        .parse(req.body);
+      res
+        .status(201)
+        .json(
+          await walletCheckout(
+            db,
+            res.locals.identity.user.id,
+            amountCents,
+            requestId,
+          ),
+        );
+    },
+  );
   r.post("/me/host/settlements/refresh", auth, async (_req, res) => {
     const host = res.locals.identity.user.id;
     if (
@@ -49,11 +94,12 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
     const stripe = testStripe();
     const row = (
       await db.query(
-        "INSERT INTO wallet_topups(user_id,request_id,cents) VALUES($1,$2,$3) ON CONFLICT(user_id,request_id) DO UPDATE SET request_id=excluded.request_id RETURNING id,cents,intent_id,created_at",
+        "INSERT INTO wallet_topups(user_id,request_id,cents) VALUES($1,$2,$3) ON CONFLICT(user_id,request_id) DO UPDATE SET request_id=excluded.request_id RETURNING id,cents,intent_id,payment_flow,created_at",
         [res.locals.identity.user.id, requestId, amountCents],
       )
     ).rows[0];
-    if (row.cents !== amountCents) throw new AuthError(409, "amount_mismatch");
+    if (row.cents !== amountCents || row.payment_flow !== "payment_intent")
+      throw new AuthError(409, "amount_mismatch");
     if (!row.intent_id && Date.now() - row.created_at.getTime() > 23 * 3600000)
       throw new AuthError(409, "topup_expired");
     const intent = row.intent_id
