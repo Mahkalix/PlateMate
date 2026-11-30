@@ -4,8 +4,27 @@ import { z } from "zod";
 import Stripe from "stripe";
 import { testStripe } from "../stripe.js";
 import { AuthError } from "../services/auth.js";
+import { Payouts } from "../repositories/payouts.js";
+import { scheduleHostSettlements } from "../services/settlement-queue.js";
 export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
   const r = express.Router();
+  const payouts = new Payouts(db);
+  r.post("/me/host/settlements/refresh", auth, async (_req, res) => {
+    const host = res.locals.identity.user.id;
+    if (
+      !(await db.query("SELECT 1 FROM host_profiles WHERE user_id=$1", [host]))
+        .rowCount
+    )
+      throw new AuthError(403, "host_required");
+    await scheduleHostSettlements(db, host);
+    res.status(202).json({ queued: true });
+  });
+  r.get("/me/host/payout-account", auth, async (_req, res) => {
+    res.json(await payouts.status(res.locals.identity.user.id));
+  });
+  r.post("/me/host/payouts", auth, async (_req, res) => {
+    res.status(202).json(await payouts.request(res.locals.identity.user.id));
+  });
   r.get("/me/wallet", auth, async (_req, res) => {
     const entries = (
       await db.query(
@@ -92,12 +111,13 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
       return_url: new URL("/#/portefeuille/hote", origin).href,
       refresh_url: new URL("/#/portefeuille/hote", origin).href,
     });
+    await scheduleHostSettlements(db, host);
     res.json({ url: link.url });
   });
   r.get("/me/host/settlements", auth, async (_req, res) => {
     const rows = (
       await db.query(
-        `SELECT st.booking_id AS "bookingId",st.cents,st.state,t.booking_id AS "sourceBookingId" FROM settlements st LEFT JOIN meal_tips t ON t.id=st.booking_id WHERE st.host_id=$1
+        `SELECT st.booking_id AS "bookingId",st.cents,CASE WHEN st.state='transferred' AND st.payout_requested THEN 'payout_requested' ELSE st.state END AS state,t.booking_id AS "sourceBookingId" FROM settlements st LEFT JOIN meal_tips t ON t.id=st.booking_id WHERE st.host_id=$1
              UNION ALL SELECT b.id,b.amount_cents-round(b.amount_cents*0.15)::integer,'awaiting_meal',NULL::uuid FROM bookings b
              JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id
              WHERE c.host_id=$1 AND b.status='accepted' AND b.payment_intent_status='paid'

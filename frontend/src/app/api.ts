@@ -107,6 +107,10 @@ export function errorMessage(error: unknown): string {
       review_window_closed:
         "Le délai de 14 jours pour publier un avis est dépassé.",
       review_already_published: "Votre avis est déjà publié.",
+      payout_account_required:
+        "Configurez votre compte de versement avec Stripe.",
+      payout_account_incomplete:
+        "Complétez les informations demandées par Stripe avant un versement.",
       already_booked:
         "Vous avez déjà une demande pour ce créneau. Consultez Mes repas.",
       profile_consent_required:

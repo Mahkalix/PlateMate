@@ -206,6 +206,17 @@ it("US17 US18 / Portefeuille et Réservations : recharge signée, débit unique,
   vi.spyOn(stripe.accounts, "retrieve").mockResolvedValue({
     payouts_enabled: true,
     capabilities: { transfers: "active" },
+    external_accounts: {
+      data: [
+        {
+          object: "bank_account",
+          currency: "eur",
+          country: "FR",
+          last4: "4821",
+          account_holder_name: "Camille",
+        },
+      ],
+    },
   } as never);
   const transfer = vi
     .spyOn(stripe.transfers, "create")
@@ -217,7 +228,7 @@ it("US17 US18 / Portefeuille et Réservations : recharge signée, débit unique,
     .spyOn(stripe.payouts, "create")
     .mockResolvedValue({ id: "po_test" } as never);
   transfer.mockRejectedValueOnce(new Error("response lost"));
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     await pool.query("UPDATE settlements SET next_attempt_at=now()");
     if (i === 1)
       await expect(settleNext(pool)).rejects.toThrow("response lost");
@@ -225,6 +236,41 @@ it("US17 US18 / Portefeuille et Réservations : recharge signée, débit unique,
   }
   expect(transfer).toHaveBeenCalledTimes(2);
   expect(transfer.mock.calls[0]).toEqual(transfer.mock.calls[1]);
+  await pool.query("UPDATE settlements SET next_attempt_at=now()");
+  await settleNext(pool);
+  expect(payout).not.toHaveBeenCalled();
+  await api
+    .get("/me/host/payout-account")
+    .set("Authorization", guest.auth)
+    .expect(403);
+  await api
+    .get("/me/host/payout-account")
+    .set("Authorization", host.auth)
+    .expect(200, {
+      configured: true,
+      payoutsEnabled: true,
+      availableCents: 1020,
+      bank: { country: "FR", last4: "4821", holder: "Camille" },
+    });
+  const request = () =>
+    api.post("/me/host/payouts").set("Authorization", host.auth);
+  await api
+    .post("/me/host/settlements/refresh")
+    .set("Authorization", guest.auth)
+    .expect(403);
+  await api
+    .post("/me/host/settlements/refresh")
+    .set("Authorization", host.auth)
+    .expect(202, { queued: true });
+  const requests = await Promise.all([request(), request()]);
+  expect(requests.map((r) => r.status)).toEqual([202, 202]);
+  expect(requests.map((r) => r.body.queuedCents).sort((a, b) => a - b)).toEqual(
+    [0, 1020],
+  );
+  for (let i = 0; i < 2; i++) {
+    await pool.query("UPDATE settlements SET next_attempt_at=now()");
+    await settleNext(pool);
+  }
   expect(payout).toHaveBeenCalledTimes(1);
   await hook("payout.paid", { id: "po_test" }, true);
   const settlements = (auth: string) =>
@@ -242,6 +288,71 @@ it("US18 / Portefeuille : les clés live sont refusées et les clés de test acc
   expect(() => gateway.testStripe()).toThrow("stripe_test_unavailable");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_fixture");
   expect(gateway.testStripe()).toBeInstanceOf(Stripe);
+});
+it("keeps unavailable funds unqueued and refuses payouts from incomplete accounts", async () => {
+  const api = client();
+  const host = await signedIn(api, "manual-payout@example.org");
+  const auth = "Bearer " + host.access;
+  await api
+    .put("/me/profile")
+    .set("Authorization", auth)
+    .send(profile)
+    .expect(200);
+  await api.post("/me/host").set("Authorization", auth).send({}).expect(201);
+  await api
+    .get("/me/host/payout-account")
+    .set("Authorization", auth)
+    .expect(200, {
+      configured: false,
+      payoutsEnabled: false,
+      availableCents: 0,
+      bank: null,
+    });
+  await api
+    .post("/me/host/payouts")
+    .set("Authorization", auth)
+    .expect(409, { error: "payout_account_required" });
+  await pool.query(
+    "INSERT INTO connect_accounts VALUES($1,'acct_unavailable')",
+    [host.id],
+  );
+  const stripe = new Stripe("sk_test_fixture");
+  vi.spyOn(gateway, "testStripe").mockReturnValue(stripe);
+  const account = vi
+    .spyOn(stripe.accounts, "retrieve")
+    .mockResolvedValue({ payouts_enabled: true } as never);
+  vi.spyOn(stripe.balance, "retrieve").mockResolvedValue({
+    available: [{ currency: "eur", amount: 1000 }],
+  } as never);
+  await pool.query(
+    "INSERT INTO settlements(booking_id,host_id,cents,state) VALUES($1,$2,1200,'transferred')",
+    [randomUUID(), host.id],
+  );
+  expect(
+    (
+      await api
+        .get("/me/host/payout-account")
+        .set("Authorization", auth)
+        .expect(200)
+    ).body.availableCents,
+  ).toBe(0);
+  await api
+    .post("/me/host/payouts")
+    .set("Authorization", auth)
+    .expect(202, { queuedCents: 0 });
+  account.mockResolvedValue({ payouts_enabled: false } as never);
+  await api
+    .post("/me/host/payouts")
+    .set("Authorization", auth)
+    .expect(409, { error: "payout_account_incomplete" });
+  expect(
+    (
+      await pool.query(
+        "SELECT payout_requested FROM settlements WHERE host_id=$1",
+        [host.id],
+      )
+    ).rows[0].payout_requested,
+  ).toBe(false);
 });
 it("US18 / Portefeuille : signature falsifiée, évènement live et confusion de comptes refusés", async () => {
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_fixture");

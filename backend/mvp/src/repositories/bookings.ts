@@ -2,6 +2,7 @@ import type pg from "pg";
 import { allows, type Status } from "../services/booking.js";
 import { compatible } from "../services/scoring.js";
 import { AuthError } from "../services/auth.js";
+import { scheduleSettlement } from "../services/settlement-queue.js";
 
 export async function prepareCompletion(
   db: Pick<pg.PoolClient, "query">,
@@ -26,6 +27,12 @@ export async function prepareCompletion(
         booking.amount_cents - Math.round(booking.amount_cents * 0.15),
         booking.starts_at,
       ],
+    );
+    await scheduleSettlement(
+      booking.id,
+      new Date(
+        Math.max(Date.now(), booking.starts_at.getTime() + 48 * 3600000),
+      ),
     );
   }
 }
