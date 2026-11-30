@@ -424,14 +424,9 @@
 
 .pm-confirmation__icon--animated {
   animation: pm-confirmation-pop 450ms ease-out both;
-  svg {
-    width: 3.2rem;
-    height: 3.2rem;
-  }
-  path {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 0;
-    animation: pm-confirmation-check 350ms 200ms ease-out both;
+  img {
+    width: auto;
+    height: auto;
   }
 }
 @keyframes pm-confirmation-pop {
@@ -448,17 +443,8 @@
     opacity: 1;
   }
 }
-@keyframes pm-confirmation-check {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .pm-confirmation__icon--animated,
-  .pm-confirmation__icon--animated path {
+  .pm-confirmation__icon--animated {
     animation: none;
   }
 }

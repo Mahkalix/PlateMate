@@ -10,7 +10,8 @@ export function HomeHeader({
   accountName?: string;
   accountRole?: "hote" | "invite";
 }) {
-  const innerPage = window.location.hash.startsWith("#/");
+  const innerPage =
+    window.location.hash.startsWith("#/") && window.location.hash !== "#/";
   const session = useSession();
   const [logoutError, setLogoutError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);

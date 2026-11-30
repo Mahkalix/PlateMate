@@ -3,6 +3,7 @@ import { Button } from "../components/Button";
 export function Hero() {
   return (
     <section className="pm-hero">
+      <img className="pm-hero__overlay" src="/ready/fa2e4.svg" alt="" />
       <div className="pm-hero__content">
         <p className="pm-eyebrow">Expériences culinaires uniques</p>
         <h1>
@@ -19,7 +20,7 @@ export function Hero() {
             <img src="/home/ArrowRightCircle.svg" alt="" />
           </Button>
           <Button to="#/devenir-hote" variant="outline">
-            Devenez hôte
+            Devenez hôte <img src="/ready/5b5e3.svg" alt="" />
           </Button>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import type { RequestHandler, Response } from "express";
-import { AuthService } from "../services/auth.js";
+import { AuthError, AuthService } from "../services/auth.js";
 import { Auth0Login } from "../services/auth0.js";
 const flowCookie = {
   httpOnly: true,
@@ -48,7 +48,13 @@ export function authController(service: AuthService, provider: Auth0Login) {
         if (req.get("host") !== callback.host) {
           res
             .set("Cache-Control", "no-store")
-            .redirect(303, new URL(signup ? "/auth/register" : "/auth/login", callback.origin).href);
+            .redirect(
+              303,
+              new URL(
+                signup ? "/auth/register" : "/auth/login",
+                callback.origin,
+              ).href,
+            );
           return;
         }
       }
@@ -63,10 +69,28 @@ export function authController(service: AuthService, provider: Auth0Login) {
     res
       .set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" })
       .clearCookie("oidc_attempt", flowCookie);
-    const identity = await provider.finish(
-      req.originalUrl,
-      readCookie(req.headers.cookie, "oidc_attempt"),
-    );
+    let identity;
+    try {
+      identity = await provider.finish(
+        req.originalUrl,
+        readCookie(req.headers.cookie, "oidc_attempt"),
+      );
+    } catch (error) {
+      if (
+        error instanceof AuthError &&
+        ["invalid_login", "identity_provider_unavailable"].includes(
+          error.message,
+        ) &&
+        req.get("accept")?.includes("text/html")
+      ) {
+        const destination = new URL(provider.appOrigin);
+        destination.searchParams.set("auth_error", error.message);
+        destination.hash = "/connexion";
+        res.redirect(303, destination.href);
+        return;
+      }
+      throw error;
+    }
     setRefresh(res, await service.login(identity));
     res.redirect(303, provider.appOrigin);
   };

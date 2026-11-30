@@ -124,7 +124,7 @@ const backend = createServer(async (req, res) => {
   }
   if (!ready) throw Error(`Local server unreachable: ${lastError?.cause?.code || lastError?.message}`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-connected-'));
-  browser = spawn(process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new',...(process.env.GITHUB_ACTIONS === 'true' ? ['--no-sandbox'] : []),'--no-first-run','--remote-debugging-port=0',`--user-data-dir=${dir}`,origin], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+  browser = spawn(process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), ['--headless=new','--disable-gpu',...(process.env.GITHUB_ACTIONS === 'true' ? ['--no-sandbox'] : []),'--no-first-run','--remote-debugging-port=0',`--user-data-dir=${dir}`,origin], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
   let browserLog = '';
   browser.stderr.on('data', chunk => { browserLog = (browserLog + chunk.toString()).slice(-4000); });
   let launchError; browser.on('error', e => { launchError = e; });
@@ -137,13 +137,57 @@ const backend = createServer(async (req, res) => {
   let seq = 0; const pending = new Map();
   ws.onmessage = event => { const message = JSON.parse(event.data); pending.get(message.id)?.(message); pending.delete(message.id); };
   const cmd = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = ++seq, timeout = setTimeout(() => { pending.delete(id); reject(Error(`Timeout: ${method}`)); }, 10000);
+    const id = ++seq, timeout = setTimeout(() => { pending.delete(id); reject(Error(`Timeout: ${method}`)); }, method === 'Page.captureScreenshot' ? 30000 : 10000);
     pending.set(id, message => { clearTimeout(timeout); message.error ? reject(Error(message.error.message)) : resolve(message.result); });
     ws.send(JSON.stringify({ id, method, params }));
   });
   const ev = async expression => { const result = await cmd('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description); return result.result.value; };
   const until = async expression => { for (let i = 0; i < 100; i++) { if (await ev(expression)) return; await wait(50); } throw Error(`Condition failed: ${expression}`); };
   const go = hash => cmd('Page.navigate', { url: origin + '/#/' + hash });
+  const captureAudit = async name => {
+    await until('document.readyState === "complete"');
+    await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+    for (const width of [1440,390]) {
+      await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+      await ev('[...document.images].forEach(image => image.loading="eager")');
+      await until('[...document.images].every(image => image.complete && image.naturalWidth > 0)');
+      assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,name + ' at ' + width);
+      if(process.env.PM_QA_DIR) {
+        const svgGeometry=await ev(`[...document.images].filter(image=>image.currentSrc.endsWith('.svg') && image.getBoundingClientRect().width>0).map(image=>({src:new URL(image.currentSrc).pathname,width:image.getBoundingClientRect().width,height:image.getBoundingClientRect().height}))`);
+        for(const asset of svgGeometry) {
+          const assetPath=path.join(__dirname,'../public',asset.src);
+          const root=fs.readFileSync(assetPath,'utf8').match(/<svg\b[^>]*>/)?.[0] || '';
+          asset.rootWidth=root.match(/\bwidth="([\d.]+)"/)?.[1];
+          asset.rootHeight=root.match(/\bheight="([\d.]+)"/)?.[1];
+        }
+        fs.writeFileSync(path.join(process.env.PM_QA_DIR,name+'-'+width+'-svg.json'),JSON.stringify(svgGeometry,null,2));
+        console.log('Capture',name,width,await ev('document.documentElement.scrollHeight'));
+        fs.mkdirSync(process.env.PM_QA_DIR,{recursive:true});
+        const {cssContentSize}=await cmd('Page.getLayoutMetrics');
+        const shot=await cmd('Page.captureScreenshot',name === 'home' ? {format:'png',captureBeyondViewport:false} : {format:'png',captureBeyondViewport:true,clip:{...cssContentSize,scale:1}});
+        fs.writeFileSync(path.join(process.env.PM_QA_DIR,name+'-'+width+'.png'),Buffer.from(shot.data,'base64'));
+        if(name === 'home') {
+          for(let offset=1000;offset<cssContentSize.height;offset+=1000) {
+            await ev(`window.scrollTo(0,${offset})`);
+            await wait(100);
+            const tile=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+            fs.writeFileSync(path.join(process.env.PM_QA_DIR,name+'-'+width+'-'+offset+'.png'),Buffer.from(tile.data,'base64'));
+          }
+          await ev('window.scrollTo(0,0)');
+        }
+      }
+    }
+  };
+  for (const route of ['', 'a-propos', 'devenir-hote']) {
+    await go(route);
+    await until('!!document.querySelector("main")');
+    await captureAudit(route || 'home');
+    if(route === 'devenir-hote') {
+      assert.equal(await ev('document.querySelector(".pm-host__play img").getBoundingClientRect().width'),50);
+      await ev('document.querySelector(".pm-host__faq summary").click()');
+      assert.equal(await ev('document.querySelector(".pm-host__faq details").open'),true);
+    }
+  }
   await go('explorer');
   await until('document.body.textContent.includes("Repas de test")');
   assert.equal(loggedIn, false);
@@ -160,16 +204,19 @@ const backend = createServer(async (req, res) => {
   assert.equal(profile,null,'privacy is accessible before profile completion');
   await go('profil');
   await until('!!document.querySelector("input[name=firstName]")');
+  await captureAudit('profile-step-1');
   for (const [name, value] of Object.entries({firstName:'Alex',lastName:'Test',city:'Grenoble'})) {
     await ev(`{ const input = document.querySelector('[name=${name}]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)}); input.dispatchEvent(new Event('input',{bubbles:true})); }`);
   }
   assert.equal(await ev('document.querySelector("[aria-controls=account-navigation]").textContent.trim()'), 'Alex');
-  const choose = text => ev(`[...document.querySelectorAll('.pm-preference-choices button')].find(b => b.textContent === ${JSON.stringify(text)}).click()`);
+  const choose = text => ev(`[...document.querySelectorAll('.pm-preference-choices .pm-profile__choices label')].find(label => label.textContent.trim() === ${JSON.stringify(text)}).querySelector('input').click()`);
   await choose('Français');
   await ev('document.querySelector("form").requestSubmit()');
   await until('document.body.textContent.includes("Préférences culinaires")');
+  await captureAudit('profile-step-2');
   await ev('document.querySelector("form").requestSubmit()');
   await until('document.body.textContent.includes("Vos préférences d\'expérience")');
+  await captureAudit('profile-step-3');
   await choose('Rencontrer des locaux'); await choose('Randonnée'); await choose('Calme et détendue');
   failure = true;
   await ev('document.querySelector("form").requestSubmit()');
@@ -178,6 +225,8 @@ const backend = createServer(async (req, res) => {
   failure = false;
   await ev('document.querySelector("form").requestSubmit()');
   await until('document.body.textContent.includes("Profil créé !")');
+  await captureAudit('profile-confirmation');
+  assert.equal(await ev('document.querySelector(".pm-confirmation__icon img").getBoundingClientRect().width'),32);
   assert.equal(profile.firstName, 'Alex'); assert.equal(profile.consent, false);
   assert.deepEqual(profile.languages, ['français']); assert.deepEqual(profile.affinities, ['randonnée']);
   await go('mon-profil/invite');
@@ -484,7 +533,7 @@ const backend = createServer(async (req, res) => {
       fs.writeFileSync(path.join(process.env.PM_QA_DIR,'aftermeal-host-' + width + '.png'),Buffer.from(shot.data,'base64'));
     }
   }
-  for (const route of ['messages/' + hostId, 'portefeuille/hote', 'mes-repas/hote', 'mes-repas/invite']) {
+  for (const route of ['mon-profil/hote','mon-profil/invite','messages/' + hostId, 'portefeuille/hote', 'mes-repas/hote', 'mes-repas/invite']) {
     await go(route);
     await until('!document.querySelector("[role=status]") || !document.querySelector("[role=status]").textContent.includes("Chargement")');
     for (const width of [1440, 390]) {
@@ -579,6 +628,12 @@ const backend = createServer(async (req, res) => {
   await ev('[...document.querySelectorAll("button")].find(button => button.textContent==="Se déconnecter").click()');
   await until(`!!document.querySelector('a[href="/auth/login"]')`);
   assert.equal(loggedIn,false);
+  await cmd('Page.navigate',{url:origin+'/?auth_error=invalid_login#/connexion'});
+  await until('document.body.textContent.includes("La connexion n’a pas abouti")');
+  assert.equal(await ev('document.querySelector(".pm-login h1").textContent'),'Connexion');
+  assert.equal(await ev(`document.querySelector('.pm-login a[href="/auth/login"]').textContent.trim()`),'Se connecter');
+  assert.equal(await ev('window.location.search'),'');
+  await captureAudit('login-error');
   console.log('PASS: protected route, cookie refresh, profile persistence, host application/drafts/consent/return intent, explorer, booking, private consent, cancellation, responsive layout, error recovery, logout (API fixture).');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { ws?.close(); browser?.kill(); web?.kill(); backend.closeAllConnections(); backend.close(); });
 

@@ -57,6 +57,16 @@ export function HostPage() {
       <HomeHeader />
       <main className="pm-host">
         <section className="pm-host__hero">
+          <img
+            className="pm-host__flourish pm-host__flourish--top"
+            src="/ready/5de6a.svg"
+            alt=""
+          />
+          <img
+            className="pm-host__flourish pm-host__flourish--bottom"
+            src="/ready/bfcd5.svg"
+            alt=""
+          />
           <div>
             <h1>Transformez votre table en expérience</h1>
             <p>
@@ -68,12 +78,14 @@ export function HostPage() {
           </div>
           <img
             className="pm-host__photo"
-            src="/ready/49a3b.png"
+            src="/ready/05e3a.png"
             alt="Un repas partagé autour d’une table"
           />
         </section>
         <section className="pm-host__benefits">
-          <h2>Pourquoi devenir hôte ?</h2>
+          <h2>
+            Pourquoi devenir <span className="pm-host__badge">hôte</span> ?
+          </h2>
           <div>
             {benefits.map(([icon, title, text]) => (
               <article key={title}>
@@ -101,7 +113,7 @@ export function HostPage() {
             />
             <span className="pm-host__video-overlay" aria-hidden="true" />
             <span className="pm-host__play" aria-hidden="true">
-              <img src="/ready/1fed7.svg" alt="" />
+              <img src="/ready/517b2.svg" alt="" />
             </span>
           </button>
         </section>
@@ -114,6 +126,11 @@ export function HostPage() {
                 <img src="/ready/9b219.svg" alt="" />
               </summary>
               <p>{answer}</p>
+              <img
+                className="pm-host__faq-line"
+                src="/ready/799a8.svg"
+                alt=""
+              />
             </details>
           ))}
         </section>
