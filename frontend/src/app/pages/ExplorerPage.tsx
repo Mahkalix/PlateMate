@@ -18,6 +18,7 @@ export function ExplorerPage() {
   const [date, setDate] = useState("");
   const [cuisine, setCuisine] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [total, setTotal] = useState<number | null>(null);
   const slider = useRef<HTMLDivElement>(null);
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,7 +34,11 @@ export function ExplorerPage() {
       <main className="pm-explorer">
         <header className="pm-explorer__heading">
           <h1>Explorer les expériences</h1>
-          <p>Voir les expériences disponibles près de chez vous</p>
+          <p>
+            {total
+              ? `${total} expérience${total > 1 ? "s" : ""} disponible${total > 1 ? "s" : ""} près de chez vous`
+              : "Voir les expériences disponibles près de chez vous"}
+          </p>
         </header>
         {!user && (
           <a className="pm-explorer__banner" href="/auth/login">
@@ -173,7 +178,7 @@ export function ExplorerPage() {
           </div>
         )}
         <div className="pm-explorer__content">
-          <ExperienceCards filters={filters} />
+          <ExperienceCards filters={filters} onTotalChange={setTotal} />
         </div>
       </main>
       <HomeFooter />

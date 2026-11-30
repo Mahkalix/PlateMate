@@ -48,13 +48,38 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
   }
   const publicPage = (await api.get("/public/explorer").expect(200)).body;
   expect(publicPage.total).toBe(3);
-  expect(publicPage.items.every((item: { score: number }) => item.score === 0)).toBe(true);
+  expect(
+    publicPage.items.every((item: { score: number }) => item.score === 0),
+  ).toBe(true);
   for (const item of publicPage.items) {
-    expect(Object.keys(item).sort()).toEqual(["hostId", "contextId", "contextTitle", "kind", "ambience", "firstName", "city", "coverImage", "isVerified", "reviewCount", "averageRating", "completeness", "score"].sort());
+    expect(Object.keys(item).sort()).toEqual(
+      [
+        "hostId",
+        "contextId",
+        "contextTitle",
+        "kind",
+        "ambience",
+        "firstName",
+        "publicInterests",
+        "city",
+        "coverImage",
+        "isVerified",
+        "reviewCount",
+        "averageRating",
+        "completeness",
+        "score",
+      ].sort(),
+    );
+    expect(item.publicInterests).toEqual(["jazz"]);
   }
   expect(JSON.stringify(publicPage)).not.toContain("arachide");
-  expect((await api.get("/public/explorer?limit=1&offset=1").expect(200)).body.items).toHaveLength(1);
-  expect((await api.get("/public/explorer?language=inconnue").expect(200)).body.items).toEqual([]);
+  expect(
+    (await api.get("/public/explorer?limit=1&offset=1").expect(200)).body.items,
+  ).toHaveLength(1);
+  expect(
+    (await api.get("/public/explorer?language=inconnue").expect(200)).body
+      .items,
+  ).toEqual([]);
   await api.get("/public/explorer?limit=0").expect(422);
   await api.get("/public/explorer?limit=1&preview=1").expect(200);
   const get = (q: object) =>
@@ -89,13 +114,33 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
     { kind: "' OR 1=1 --" },
   ])
     expect((await get(q).expect(200)).body.items).toEqual([]);
-  expect((await get({ city: profile.city.toUpperCase(), cuisine: "RENCONTRE" }).expect(200)).body.total).toBe(2);
-  expect((await get({ city: "Ville inexistante" }).expect(200)).body.items).toEqual([]);
-  expect((await get({ cuisine: "' OR 1=1 --" }).expect(200)).body.items).toEqual([]);
+  expect(
+    (
+      await get({
+        city: profile.city.toUpperCase(),
+        cuisine: "RENCONTRE",
+      }).expect(200)
+    ).body.total,
+  ).toBe(2);
+  expect(
+    (await get({ city: "Ville inexistante" }).expect(200)).body.items,
+  ).toEqual([]);
+  expect(
+    (await get({ cuisine: "' OR 1=1 --" }).expect(200)).body.items,
+  ).toEqual([]);
   await get({ date: "invalid" }).expect(422);
-  await pool.query("insert into context_slots(context_id,starts_at,capacity) values($1,'2099-06-15T18:00:00Z',4)", [page.items[0].contextId]);
-  expect((await get({ date: "2099-06-15" }).expect(200)).body.items.map((item: { contextId: string }) => item.contextId)).toEqual([page.items[0].contextId]);
-  expect((await get({ date: "2099-06-16" }).expect(200)).body.items).toEqual([]);
+  await pool.query(
+    "insert into context_slots(context_id,starts_at,capacity) values($1,'2099-06-15T18:00:00Z',4)",
+    [page.items[0].contextId],
+  );
+  expect(
+    (await get({ date: "2099-06-15" }).expect(200)).body.items.map(
+      (item: { contextId: string }) => item.contextId,
+    ),
+  ).toEqual([page.items[0].contextId]);
+  expect((await get({ date: "2099-06-16" }).expect(200)).body.items).toEqual(
+    [],
+  );
   const card = page.items[0];
   expect(Object.keys(card).sort()).toEqual(
     [
@@ -105,6 +150,7 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
       "contextTitle",
       "coverImage",
       "firstName",
+      "publicInterests",
       "hostId",
       "isVerified",
       "reviewCount",

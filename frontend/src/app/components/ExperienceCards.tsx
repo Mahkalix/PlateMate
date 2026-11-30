@@ -14,6 +14,7 @@ type Card = {
   ambience: string;
   score: number;
   coverImage?: string | null;
+  publicInterests?: string[];
 };
 type Page = { items: Card[]; total: number; nextOffset: number | null };
 
@@ -52,6 +53,26 @@ const discoveryTables = [
   },
 ];
 
+function LockedPreview() {
+  return (
+    <a
+      className="pm-explorer__locked"
+      href="/auth/login"
+      aria-label="Se connecter pour découvrir plus d’expériences"
+    >
+      <span className="pm-explorer__cards" aria-hidden="true">
+        {[0, 2, 1, 3].map((index) => (
+          <img
+            key={index}
+            src={`/home/${discoveryTables[index].photo}.webp`}
+            alt=""
+          />
+        ))}
+      </span>
+      <span className="pm-explorer__lock" aria-hidden="true" />
+    </a>
+  );
+}
 function DiscoveryCards({
   featured,
   signedIn,
@@ -80,24 +101,7 @@ function DiscoveryCards({
           },
         )}
       </div>
-      {!signedIn && (
-        <a
-          className="pm-explorer__locked"
-          href="/auth/login"
-          aria-label="Se connecter pour découvrir plus d’expériences"
-        >
-          <span className="pm-explorer__cards" aria-hidden="true">
-            {[0, 2, 1, 3].map((index) => (
-              <img
-                key={index}
-                src={`/home/${discoveryTables[index].photo}.webp`}
-                alt=""
-              />
-            ))}
-          </span>
-          <span className="pm-explorer__lock" aria-hidden="true" />
-        </a>
-      )}
+      {!signedIn && <LockedPreview />}
       <details className="pm-explorer__more">
         <summary className="pm-button pm-button--red">
           Voir plus <span aria-hidden="true" />
@@ -114,9 +118,11 @@ function DiscoveryCards({
 export function ExperienceCards({
   featured = false,
   filters = "",
+  onTotalChange,
 }: {
   featured?: boolean;
   filters?: string;
+  onTotalChange?: (total: number | null) => void;
 }) {
   const { user, profile, loading } = useSession();
   const [offset, setOffset] = useState(0);
@@ -138,7 +144,7 @@ export function ExperienceCards({
   useEffect(() => {
     if (loading) return;
     let active = true;
-    const path = `${personalized ? "" : "/public"}/explorer?offset=${offset}&limit=${featured ? 4 : 8}&${filters}`;
+    const path = `${personalized ? "" : "/public"}/explorer?offset=${offset}&limit=${featured || !user ? 4 : 8}&${filters}`;
     const request = personalized ? api<Page>(path) : publicApi<Page>(path);
     request
       .then((data) => {
@@ -155,6 +161,9 @@ export function ExperienceCards({
     setOffset(0);
   }, [user?.id, profile, filters]);
   const current = state.key === key ? state : null;
+  useEffect(() => {
+    onTotalChange?.(current?.data?.total ?? null);
+  }, [current?.data?.total, onTotalChange]);
   if (filters && current?.data?.items.length === 0)
     return (
       <p role="status">
@@ -166,18 +175,8 @@ export function ExperienceCards({
     current?.data?.items.length === 0
   )
     return <DiscoveryCards featured={featured} signedIn={!!user} />;
-  const hasSuggestions =
-    personalized && current?.data?.items.some((card) => card.score > 0);
   return (
     <div className="pm-suggestions" id={featured ? "cartes" : undefined}>
-      <p>
-        {hasSuggestions
-          ? "Des suggestions classées selon vos langues, vos centres d’intérêt et vos préférences alimentaires."
-          : user
-            ? "Découvrez les tables et les prochains repas."
-            : "Découvrez les tables. Connectez-vous pour réserver."}
-      </p>
-      {!personalized && <a href="/auth/login">Se connecter</a>}
       {loading || !current ? (
         <p role="status">Chargement des tables…</p>
       ) : current.error ? (
@@ -197,44 +196,25 @@ export function ExperienceCards({
           )}
           <div className="pm-suggestions__grid">
             {current.data?.items.map((card) => (
-              <article className="pm-suggestion" key={card.contextId}>
-                <div className="pm-suggestion__cover" aria-hidden="true">
-                  {card.coverImage ? (
-                    <img src={card.coverImage} alt="" loading="lazy" />
-                  ) : (
-                    <>
-                      <span>{card.firstName.slice(0, 1)}</span>
-                      <span>À table !</span>
-                    </>
-                  )}
-                </div>
-                <div className="pm-suggestion__body">
-                  <p className="pm-eyebrow">{card.city}</p>
-                  <h3>{card.contextTitle}</h3>
-                  <p>Chez {card.firstName}</p>
-                  <p>
-                    {card.kind} · {card.ambience}
-                  </p>
-                  {personalized && card.score > 0 && (
-                    <p className="pm-suggestion__match">
-                      Des affinités avec votre profil
-                    </p>
-                  )}
-                  <a
-                    className="pm-button pm-button--red"
-                    href={
-                      user
-                        ? `#/experience/${card.hostId}/${card.contextId}`
-                        : "/auth/login"
-                    }
-                  >
-                    {user ? "Découvrir ce repas" : "Se connecter pour réserver"}
-                  </a>
-                </div>
-              </article>
+              <TableCard
+                key={card.contextId}
+                host={card.firstName}
+                title={card.contextTitle}
+                photoUrl={card.coverImage}
+                interests={card.publicInterests || []}
+                variant="outline"
+                href={
+                  user
+                    ? `#/experience/${card.hostId}/${card.contextId}`
+                    : "/auth/login"
+                }
+              />
             ))}
           </div>
-          {!featured && (
+          {!featured && !user && current.data?.nextOffset != null && (
+            <LockedPreview />
+          )}
+          {!featured && !!user && (
             <nav
               className="pm-explorer__pagination"
               aria-label="Pages des tables"

@@ -42,7 +42,9 @@ export function TableCard({
           />
         )}
         <span className="pm-table-card__paper" aria-hidden="true" />
-        <strong className="pm-table-card__title">{title}</strong>
+        <strong className="pm-table-card__title">
+          <span>{title}</span>
+        </strong>
         <span className="pm-table-card__interests">
           Mes intérêts :
           <span className="pm-table-card__tags">
