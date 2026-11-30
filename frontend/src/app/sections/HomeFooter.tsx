@@ -25,9 +25,10 @@ export function HomeFooter() {
       <div className="pm-footer__bottom">
         <span>© 2025 PlateMate. Tous droits réservés.</span>
         <div className="pm-footer__legal">
-          <span>Mentions légales</span>
-          <span>Confidentialité</span>
-          <span title="Conditions générales à venir">CGU</span>
+          <a href="#/mentions-legales">Mentions légales</a>
+          <a href="#/confidentialite">Confidentialité</a>
+          <a href="#/cgu">CGU</a>
+          <a href="#/charte-hote">Charte de l’hôte</a>
         </div>
       </div>
     </footer>
