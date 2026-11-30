@@ -3,6 +3,7 @@ import { api, json, errorMessage, ApiError } from "../api";
 import { useSession } from "../Session";
 import { type MealDraft, type Dish, courseLabels, splitTags } from "../meal";
 import { PhotoInput } from "../components/PhotoInput";
+import { TableCard } from "../components/TableCard";
 import { HomeHeader } from "../sections/HomeHeader";
 import { HomeFooter } from "../sections/HomeFooter";
 import { LoadState, useLoad } from "./ConnectedPages";
@@ -156,6 +157,34 @@ function MealEditor({
       draft.details.menu.map((item, position) =>
         position === index ? { ...item, ...patch } : item,
       ),
+    );
+  }
+  function addDish(course: Dish["course"], photo: string | null = null) {
+    const item: Dish = {
+      id: crypto.randomUUID(),
+      course,
+      title: "",
+      description: "",
+      allergens: [],
+      photo,
+    };
+    setDraft((current) =>
+      current.details.menu.length >= 6
+        ? current
+        : {
+            ...current,
+            details: {
+              ...current.details,
+              menu: [...current.details.menu, item],
+            },
+          },
+    );
+    setSaved("");
+    window.requestAnimationFrame(() =>
+      document
+        .getElementById(`dish-${item.id}`)
+        ?.querySelector("input")
+        ?.focus(),
     );
   }
   async function save(publish = false) {
@@ -354,12 +383,21 @@ function MealEditor({
                     placeholder="Racontez votre repas et ce que vous souhaitez partager."
                   />
                 </label>
-                <PhotoInput
-                  label="Photo de couverture"
-                  value={draft.details.cover}
-                  onChange={(value) => details("cover", value)}
-                  onBusyChange={photoBusy}
-                />
+                <div className="pm-create__course-slot pm-create__cover-upload">
+                  <PhotoInput
+                    label="Photo de couverture"
+                    value={draft.details.cover}
+                    onChange={(value) => details("cover", value)}
+                    onBusyChange={photoBusy}
+                    icon="/ready/04c95.svg"
+                  />
+                  <div>
+                    <h3>Photo de couverture</h3>
+                    <p>
+                      Ajoutez la photo qui illustrera votre repas dans Explorer.
+                    </p>
+                  </div>
+                </div>
               </section>
               <section className="pm-create__section">
                 <h2>
@@ -394,8 +432,49 @@ function MealEditor({
                   <span>3</span> Le menu
                 </h2>
                 <p>Présentez vos plats et indiquez leurs allergènes.</p>
+                {draft.details.menu.length < 6 &&
+                  Object.entries(courseLabels)
+                    .filter(
+                      ([course]) =>
+                        !draft.details.menu.some(
+                          (item) => item.course === course,
+                        ),
+                    )
+                    .map(([course, label]) => (
+                      <div className="pm-create__course-slot" key={course}>
+                        <PhotoInput
+                          label={`Photo ${label.toLocaleLowerCase("fr")}`}
+                          value={null}
+                          onChange={(photo) => {
+                            if (photo) addDish(course as Dish["course"], photo);
+                          }}
+                          onBusyChange={photoBusy}
+                          icon="/ready/04c95.svg"
+                        />
+                        <div>
+                          <h3>{label}</h3>
+                          <p>
+                            Ajoutez{" "}
+                            {course === "drink" ? "une boisson" : "un plat"} à
+                            votre menu.
+                          </p>
+                        </div>
+                        <button
+                          className="pm-button pm-button--outline"
+                          type="button"
+                          onClick={() => addDish(course as Dish["course"])}
+                          aria-label={`Ajouter ${label.toLocaleLowerCase("fr")}`}
+                        >
+                          Ajouter <img src="/ready/2ea4d.svg" alt="" />
+                        </button>
+                      </div>
+                    ))}
                 {draft.details.menu.map((item, index) => (
-                  <div className="pm-create__dish" key={item.id}>
+                  <div
+                    className="pm-create__dish"
+                    key={item.id}
+                    id={`dish-${item.id}`}
+                  >
                     <div className="pm-create__row">
                       <label>
                         Service
@@ -482,20 +561,9 @@ function MealEditor({
                     className="pm-button pm-button--outline"
                     type="button"
                     onClick={() =>
-                      details("menu", [
-                        ...draft.details.menu,
-                        {
-                          id: crypto.randomUUID(),
-                          course:
-                            draft.details.menu.length === 0
-                              ? "starter"
-                              : "main",
-                          title: "",
-                          description: "",
-                          allergens: [],
-                          photo: null,
-                        },
-                      ])
+                      addDish(
+                        draft.details.menu.length === 0 ? "starter" : "main",
+                      )
                     }
                   >
                     Ajouter un plat +
@@ -707,22 +775,14 @@ function MealEditor({
               </section>
             </fieldset>
             <aside className="pm-create__preview">
-              <div className="pm-create__card">
-                {draft.details.cover && (
-                  <img src={draft.details.cover} alt="Aperçu du repas" />
-                )}
-                <div>
-                  <p>Chez {session.profile?.firstName}</p>
-                  <h2>{draft.title || "Titre du repas"}</h2>
-                  <p>
-                    {draft.kind || "Votre cuisine"} ·{" "}
-                    {draft.details.address?.city || "Votre ville"}
-                  </p>
-                  <strong>
-                    {formatMoney(draft.contributionCents)} par personne
-                  </strong>
-                </div>
-              </div>
+              <TableCard
+                preview
+                host={session.profile?.firstName || "Vous"}
+                title={draft.title || "Titre du repas"}
+                photoUrl={draft.details.cover}
+                interests={session.profile?.publicInterests || []}
+                variant="outline"
+              />
               <div className="pm-create__policy">
                 <h2>Publier mon repas</h2>
                 <p>
