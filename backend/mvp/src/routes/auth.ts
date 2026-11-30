@@ -78,6 +78,7 @@ export function authRoutes(db: pg.Pool) {
   );
   const social = socialController(new SocialRepository(db));
   router.get("/conversations", c.authenticated, social.conversations);
+  router.post("/conversations/:peer/read", c.authenticated, social.markRead);
   router
     .route("/conversations/:peer/messages")
     .all(c.authenticated)
