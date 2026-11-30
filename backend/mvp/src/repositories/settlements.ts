@@ -83,25 +83,30 @@ async function advanceSettlement(
   );
 }
 
-export async function settleNext(db: pg.Pool) {
+export async function settleNext(db: pg.Pool, reference?: string) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
-    const result = await client.query<Settlement>(`
+    const result = await client.query<Settlement>(
+      `
       SELECT s.*, a.account
       FROM settlements s
       JOIN connect_accounts a ON a.host_id = s.host_id
       WHERE next_attempt_at <= now()
         AND state IN ('pending', 'transferred', 'processing')
+        AND ($1::uuid IS NULL OR s.booking_id=$1)
+        AND (state <> 'transferred' OR payout_requested)
         AND (state = 'processing' OR attempted_at IS NULL
              OR attempted_at > now() - interval '23 hours')
       ORDER BY next_attempt_at, booking_id
       LIMIT 1 FOR UPDATE OF s SKIP LOCKED
-    `);
+    `,
+      [reference ?? null],
+    );
     const settlement = result.rows[0];
     if (settlement) {
       await client.query(
-        "UPDATE settlements SET next_attempt_at=now()+interval '30 seconds' WHERE booking_id=$1",
+        "UPDATE settlements SET next_attempt_at=now()+CASE WHEN state='processing' THEN interval '15 minutes' ELSE interval '30 seconds' END WHERE booking_id=$1",
         [settlement.booking_id],
       );
       // En cas d’échec, conserver le délai avant la prochaine tentative.

@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { feedbackInput } from "../services/feedback.js";
 import { AuthError } from "../services/auth.js";
 import { prepareCompletion } from "./bookings.js";
+import { scheduleSettlement } from "../services/settlement-queue.js";
 
 export class Feedback {
   constructor(private db: pg.Pool) {}
@@ -129,6 +130,12 @@ export class Feedback {
         await client.query(
           "INSERT INTO settlements(booking_id,host_id,cents,next_attempt_at) VALUES($1,$2,$3,greatest(now(),$4::timestamptz+interval '48 hours'))",
           [tip.id, booking.host_id, payload.tipCents, booking.starts_at],
+        );
+        await scheduleSettlement(
+          tip.id,
+          new Date(
+            Math.max(Date.now(), booking.starts_at.getTime() + 48 * 3600000),
+          ),
         );
       }
       await client.query(

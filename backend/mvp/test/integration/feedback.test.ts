@@ -1,7 +1,12 @@
-import { it, expect } from "vitest";
+import { it, expect, vi, afterEach } from "vitest";
 import { client, signedIn } from "../auth-fixture.js";
 import { profile } from "../profile-fixture.js";
 import { pool } from "../../src/pool.js";
+import { settlementQueue } from "../../src/services/settlement-queue.js";
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 async function meal() {
   const api = client();
@@ -62,6 +67,39 @@ const feedback = {
   tags: ["Hôte chaleureux"],
   tipCents: 200,
 };
+
+it("keeps completion and feedback uncommitted if durable settlement scheduling fails", async () => {
+  const { api, guestAuth, slot, booking } = await meal();
+  await pool.query(
+    "UPDATE context_slots SET starts_at=now()-interval '1 hour' WHERE id=$1",
+    [slot],
+  );
+  await pool.query(
+    "UPDATE bookings SET amount_cents=1000,payment_intent_status='paid' WHERE id=$1",
+    [booking],
+  );
+  vi.stubEnv("VERCEL", "1");
+  vi.spyOn(settlementQueue, "send").mockRejectedValue(
+    new Error("queue unavailable"),
+  );
+  await api
+    .post(`/bookings/${booking}/feedback`)
+    .set("Authorization", guestAuth)
+    .send({ ...feedback, tipCents: 0 })
+    .expect(500);
+  expect(
+    (await pool.query("SELECT status FROM bookings WHERE id=$1", [booking]))
+      .rows[0].status,
+  ).toBe("accepted");
+  expect(
+    Number(
+      (await pool.query("SELECT count(*) FROM settlements")).rows[0].count,
+    ),
+  ).toBe(0);
+  expect(
+    Number((await pool.query("SELECT count(*) FROM reviews")).rows[0].count),
+  ).toBe(0);
+});
 
 it("publishes feedback, a private message and a full-value tip once when submissions race or retry", async () => {
   const { api, host, guest, hostAuth, guestAuth, slot, booking } = await meal();

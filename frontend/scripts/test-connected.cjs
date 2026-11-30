@@ -15,6 +15,7 @@ let isHost = false, table = {}, published = null;
 let mealDraft = null;
 let publishedDraftId = null, losePublicationResponse = true, publicationCount = 0;
 let submittedFeedback = null, reportCount = 0;
+let payoutRequested = false;
 let browser, web, ws;
 const hostId = '11111111-1111-4111-8111-111111111111';
 const messages = [{ id: 'message-1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString() }];
@@ -22,6 +23,8 @@ const contextId = '22222222-2222-4222-8222-222222222222';
 const slotId = '33333333-3333-4333-8333-333333333333';
 const bookingId = '44444444-4444-4444-8444-444444444444';
 const startsAt = new Date(Date.now() + 86400000).toISOString();
+const walletBookings = Array.from({length:8},(_,index) => ({ id: index === 0 ? bookingId : `44444444-4444-4444-8444-${String(index).padStart(12,'0')}`, slotId:`55555555-5555-4555-8555-${String(index).padStart(12,'0')}`,contextTitle:`Table de test ${index+1}`, startsAt:new Date(Date.now()-index*86400000).toISOString(),partySize:2,status:index === 7 ? 'cancelled' : 'completed' }));
+const walletStates = ['pending','transferred','paid','paid','pending','pending','paid'];
 const card = { hostId, contextId, contextTitle: 'Repas de test', firstName: 'Camille', city: 'Grenoble', kind: 'dîner', ambience: 'calme', contributionCents: 0, slots: [{ id: slotId, startsAt, remainingPlaces: 4 }] };
 const backend = createServer(async (req, res) => {
   const url = new URL(req.url, origin), route = url.pathname;
@@ -70,7 +73,10 @@ const backend = createServer(async (req, res) => {
     return send({ items: messages });
   }
   if (route === '/me/wallet') return send({ balanceCents: 2575, entries: [{ kind: 'credit', cents: 2575, reference: 'test-topup', createdAt: new Date().toISOString() }] });
-  if (route === '/me/host/settlements') return send({ items: [{ bookingId, cents: 6375, state: 'pending' }] });
+  if (route === '/me/host/settlements') return send({ items: [...walletBookings.slice(0,7).map((b,index) => ({ bookingId:b.id,cents:6375,state:walletStates[index] })),{bookingId:'66666666-6666-4666-8666-666666666666',sourceBookingId:bookingId,kind:'tip',cents:200,state:'pending'}] });
+  if (route === '/me/host/payout-account') return send({ configured: true, payoutsEnabled: true, availableCents: payoutRequested ? 0 : 6375, bank: { country: 'FR', last4: '4821', holder: 'Camille' } });
+  if (route === '/me/host/settlements/refresh') return send({ queued:true },202);
+  if (route === '/me/host/payouts') { const queuedCents=payoutRequested ? 0 : 6375; payoutRequested=true; return send({ queuedCents },202); }
   if (route === `/profiles/${hostId}/reviews`) return send({ items: [], nextOffset: null });
   if (route === `/me/slots/${slotId}/guests`) return send({ guests: [{ firstName: 'Alex', partySize: 2 }], pendingRequests: 1 });
   if (route === '/me/contexts') { published = { slotId, title: body.title, startsAt: body.slots[0].startsAt, capacity: body.slots[0].capacity, confirmedPlaces: 0, pendingRequests: 0 }; return send({ id: contextId }, 201); }
@@ -91,7 +97,7 @@ const backend = createServer(async (req, res) => {
   if (route === `/bookings/${bookingId}/status`) { booking.status = body.status; return send(booking); }
   if (route === `/bookings/${bookingId}/allergy-consent`) { if (req.method === 'PUT') shared = body.consent; return send({ consent: shared ? { allergies: [] } : null }); }
   if (route === '/me/meals') return send({ isHost, sections: { upcoming: url.searchParams.get('view') === 'host' ? (published ? [published] : []) : booking && booking.status !== 'cancelled' ? [booking] : [], past: [], cancelled: booking?.status === 'cancelled' ? [booking] : [] }, limit: 50, offset: 0 });
-  if (route === '/me/bookings') return send({ items: booking ? [booking] : [] });
+  if (route === '/me/bookings') return send({ items: url.searchParams.get('view') === 'host' ? walletBookings : booking ? [booking] : [] });
   send({ error: 'not_found' }, 404);
 });
 
@@ -318,6 +324,30 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelector(".pm-wallet__balance strong").textContent.includes("25,75")'), true);
   await go('portefeuille/hote');
   await until('document.body.textContent.includes("En attente") && document.body.textContent.includes("Compte de versement")');
+  await until('document.body.textContent.includes("4821")');
+  await ev('document.querySelector(".pm-wallet__history-heading .pm-history__link").click()');
+  await until('document.body.textContent.includes("Actualisation demandée") && !!document.querySelector(".pm-wallet__table-scroll tbody tr")');
+  assert.equal(await ev('document.querySelectorAll(".pm-wallet__table-scroll tbody tr").length'),6);
+  assert.equal(await ev('document.querySelector(".pm-wallet__table-scroll tbody tr").textContent.includes("65,75")'),true,'tip is included in the meal earnings');
+  await ev('document.querySelector(".pm-wallet__more").click()');
+  await until('document.querySelectorAll(".pm-wallet__table-scroll tbody tr").length === 8');
+  await ev('document.querySelector(".pm-wallet__filter-button").click()');
+  await ev(`{
+    const select=document.querySelector('#wallet-filters select'); select.value='failed'; select.dispatchEvent(new Event('change',{bubbles:true}));
+  }`);
+  await until('document.body.textContent.includes("Aucun repas ne correspond")');
+  await ev('document.querySelector("#wallet-filters button").click()');
+  await until('!!document.querySelector(".pm-wallet__table-scroll tbody tr")');
+  await ev(`{
+    const input=document.querySelector('#wallet-filters input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'2099-01-01'); input.dispatchEvent(new Event('input',{bubbles:true}));
+  }`);
+  await until('document.body.textContent.includes("Aucun repas ne correspond")');
+  await ev('document.querySelector("#wallet-filters button").click()');
+  await ev('document.querySelector(".pm-wallet__balance--1 button").click()');
+  await until('document.body.textContent.includes("Le versement de")');
+  assert.equal(payoutRequested,true);
+  await ev('document.querySelector(".pm-wallet__filter-button").click()');
   await go('apres-repas/invite/' + bookingId);
   await until('!!document.querySelector("[name=attendance]")');
   await ev('document.querySelector(\'[name=attendance][value=problem]\').click()');
@@ -365,6 +395,10 @@ const backend = createServer(async (req, res) => {
     for (const width of [1440, 390]) {
       await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
       assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, route + ' at ' + width);
+      if (route === 'portefeuille/hote') {
+        await until('[...document.querySelectorAll(\'img[src^="/wallet/"]\')].every(i => i.complete && i.naturalWidth > 0)');
+        assert.equal(await ev('[...document.querySelectorAll(\'img[src^="/wallet/"]\')].every(i => Math.abs(i.getBoundingClientRect().width-i.naturalWidth) < 1 && Math.abs(i.getBoundingClientRect().height-i.naturalHeight) < 1)'),true,'wallet assets retain their intrinsic geometry');
+      }
       if (process.env.PM_QA_DIR) {
         fs.mkdirSync(process.env.PM_QA_DIR, { recursive: true });
         await ev('document.fonts.ready');

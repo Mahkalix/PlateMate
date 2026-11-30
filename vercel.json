@@ -6,6 +6,10 @@
   "functions": {
     "api/index.ts": {
       "maxDuration": 30
+    },
+    "api/settlements.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "platemate-settlements", "retryAfterSeconds": 60, "maxDeliveries": 20, "maxConcurrency": 2 }]
     }
   },
   "rewrites": [
