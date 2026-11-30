@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HomeHeader } from "../sections/HomeHeader";
 import { HomeFooter } from "../sections/HomeFooter";
 import { Button } from "../components/Button";
@@ -51,7 +51,12 @@ function StartLink() {
   );
 }
 export function HostPage() {
-  const videoNotice = useRef<HTMLDialogElement>(null);
+  const [videoStarted, setVideoStarted] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    if (videoStarted) video.current?.focus();
+  }, [videoStarted]);
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
@@ -90,20 +95,67 @@ export function HostPage() {
           className="pm-host__video"
           aria-label="Présentation de PlateMate"
         >
-          <button
-            aria-label="Voir la vidéo Pourquoi devenir hôte"
-            onClick={() => videoNotice.current?.showModal()}
-          >
-            <img
-              className="pm-host__poster"
-              src="/ready/447f8.png"
-              alt="Pourquoi devenir hôte ? La réponse en vidéo !"
-            />
-            <span className="pm-host__video-overlay" aria-hidden="true" />
-            <span className="pm-host__play" aria-hidden="true">
-              <img src="/ready/1fed7.svg" alt="" />
-            </span>
-          </button>
+          {videoStarted ? (
+            <video
+              ref={video}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              poster="/ready/447f8.png"
+              aria-label="Pourquoi devenir hôte sur PlateMate"
+              aria-describedby="host-video-transcript"
+              tabIndex={0}
+            >
+              <source
+                src="/videos/pourquoi-devenir-hote.mp4"
+                type="video/mp4"
+              />
+              Votre navigateur ne permet pas de lire cette vidéo.
+              <a href="/videos/pourquoi-devenir-hote.mp4">
+                Télécharger la vidéo
+              </a>
+            </video>
+          ) : (
+            <button
+              aria-label="Voir la vidéo Pourquoi devenir hôte"
+              onClick={() => setVideoStarted(true)}
+            >
+              <img
+                className="pm-host__poster"
+                src="/ready/447f8.png"
+                alt="Pourquoi devenir hôte ? La réponse en vidéo !"
+              />
+              <span className="pm-host__video-overlay" aria-hidden="true" />
+              <span className="pm-host__play" aria-hidden="true">
+                <img src="/ready/1fed7.svg" alt="" />
+              </span>
+            </button>
+          )}
+          <details className="pm-host__video-transcript">
+            <summary>Lire le texte de la vidéo</summary>
+            <div id="host-video-transcript">
+              <p>
+                Pourquoi devenir hôte ? Avec PlateMate, tout commence à votre
+                table. Votre spécialité, leur coup de cœur. Partagez votre
+                passion. Une table, des rencontres. Faites de la place aux
+                nouvelles histoires. Votre menu, vos dates, votre rythme. Vous
+                choisissez quand recevoir. Plus qu’un repas : des moments qui
+                restent. Ouvrez votre table. Créez des liens. Devenez hôte.
+              </p>
+              <p>
+                Musique :{" "}
+                <a href="https://pixabay.com/music/smooth-jazz-just-friends-candombe-instrumental-111587/">
+                  Just friends (candombe instrumental), davisblicher
+                </a>{" "}
+                ({" "}
+                <a href="https://pixabay.com/service/license-summary/">
+                  licence Pixabay
+                </a>
+                ).
+              </p>
+            </div>
+          </details>
         </section>
         <section className="pm-host__faq">
           <h2>FAQ</h2>
@@ -126,19 +178,6 @@ export function HostPage() {
         </section>
       </main>
       <HomeFooter />
-      <dialog
-        className="pm-dialog"
-        ref={videoNotice}
-        aria-labelledby="video-title"
-      >
-        <h2 id="video-title">Vidéo à venir</h2>
-        <p>La vidéo de présentation n’est pas encore disponible.</p>
-        <form method="dialog">
-          <button autoFocus className="pm-button">
-            Fermer
-          </button>
-        </form>
-      </dialog>
     </div>
   );
 }
