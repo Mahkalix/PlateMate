@@ -16,6 +16,7 @@ let mealDraft = null;
 let publishedDraftId = null, losePublicationResponse = true, publicationCount = 0;
 let submittedFeedback = null, reportCount = 0;
 let payoutRequested = false;
+let walletRefreshCount = 0;
 let browser, web, ws;
 const hostId = '11111111-1111-4111-8111-111111111111';
 const messages = [{ id: 'message-1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString() }];
@@ -75,7 +76,7 @@ const backend = createServer(async (req, res) => {
   if (route === '/me/wallet') return send({ balanceCents: 2575, entries: [{ kind: 'credit', cents: 2575, reference: 'test-topup', createdAt: new Date().toISOString() }] });
   if (route === '/me/host/settlements') return send({ items: [...walletBookings.slice(0,7).map((b,index) => ({ bookingId:b.id,cents:6375,state:walletStates[index] })),{bookingId:'66666666-6666-4666-8666-666666666666',sourceBookingId:bookingId,kind:'tip',cents:200,state:'pending'}] });
   if (route === '/me/host/payout-account') return send({ configured: true, payoutsEnabled: true, availableCents: payoutRequested ? 0 : 6375, bank: { country: 'FR', last4: '4821', holder: 'Camille' } });
-  if (route === '/me/host/settlements/refresh') return send({ queued:true },202);
+  if (route === '/me/host/settlements/refresh') { walletRefreshCount++; return send({ queued:true },202); }
   if (route === '/me/host/payouts') { const queuedCents=payoutRequested ? 0 : 6375; payoutRequested=true; return send({ queuedCents },202); }
   if (route === `/profiles/${hostId}/reviews`) return send({ items: [], nextOffset: null });
   if (route === `/me/slots/${slotId}/guests`) return send({ guests: [{ firstName: 'Alex', partySize: 2 }], pendingRequests: 1 });
@@ -97,7 +98,7 @@ const backend = createServer(async (req, res) => {
   if (route === `/bookings/${bookingId}/status`) { booking.status = body.status; return send(booking); }
   if (route === `/bookings/${bookingId}/allergy-consent`) { if (req.method === 'PUT') shared = body.consent; return send({ consent: shared ? { allergies: [] } : null }); }
   if (route === '/me/meals') return send({ isHost, sections: { upcoming: url.searchParams.get('view') === 'host' ? (published ? [published] : []) : booking && booking.status !== 'cancelled' ? [booking] : [], past: [], cancelled: booking?.status === 'cancelled' ? [booking] : [] }, limit: 50, offset: 0 });
-  if (route === '/me/bookings') return send({ items: url.searchParams.get('view') === 'host' ? walletBookings : booking ? [booking] : [] });
+  if (route === '/me/bookings') return send({ items: url.searchParams.get('view') === 'host' ? walletBookings.map((item,index) => index === 0 && walletRefreshCount ? {...item,contextTitle:'Table de test 1 actualisée'} : item) : booking ? [booking] : [] });
   send({ error: 'not_found' }, 404);
 });
 
@@ -326,7 +327,7 @@ const backend = createServer(async (req, res) => {
   await until('document.body.textContent.includes("En attente") && document.body.textContent.includes("Compte de versement")');
   await until('document.body.textContent.includes("4821")');
   await ev('document.querySelector(".pm-wallet__history-heading .pm-history__link").click()');
-  await until('document.body.textContent.includes("Actualisation demandée") && !!document.querySelector(".pm-wallet__table-scroll tbody tr")');
+  await until('document.body.textContent.includes("Table de test 1 actualisée") && document.querySelectorAll(".pm-wallet__table-scroll tbody tr").length === 6');
   assert.equal(await ev('document.querySelectorAll(".pm-wallet__table-scroll tbody tr").length'),6);
   assert.equal(await ev('document.querySelector(".pm-wallet__table-scroll tbody tr").textContent.includes("65,75")'),true,'tip is included in the meal earnings');
   await ev('document.querySelector(".pm-wallet__more").click()');
