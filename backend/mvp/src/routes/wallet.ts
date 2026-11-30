@@ -89,8 +89,8 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
     const link = await stripe.accountLinks.create({
       account,
       type: "account_onboarding",
-      return_url: new URL("/hote/paiements", origin).href,
-      refresh_url: new URL("/hote/paiements?retry=1", origin).href,
+      return_url: new URL("/#/portefeuille/hote", origin).href,
+      refresh_url: new URL("/#/portefeuille/hote", origin).href,
     });
     res.json({ url: link.url });
   });

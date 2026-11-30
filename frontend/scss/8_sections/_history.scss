@@ -1,4 +1,44 @@
 .pm-history {
+  &__publish {
+    > summary {
+      display: table;
+      margin-left: auto;
+      cursor: pointer;
+      img {
+        width: 24px;
+        height: 24px;
+        vertical-align: middle;
+        margin-left: 0.8rem;
+      }
+    }
+  }
+  &__guests {
+    max-width: 100%;
+    summary {
+      cursor: pointer;
+    }
+    ul {
+      padding-left: 2rem;
+    }
+  }
+  &__guest-list {
+    padding: 1.6rem 0;
+    font-size: 1.4rem;
+  }
+  &__reservations {
+    display: grid;
+    gap: 1.6rem;
+  }
+  &__confirmed.is-pending {
+    color: var(--pm-ink);
+    background: var(--pm-yellow);
+  }
+  &__review {
+    max-width: 42rem;
+    summary {
+      cursor: pointer;
+    }
+  }
   p,
   h3 {
     margin: 0;
@@ -241,8 +281,8 @@
   &__rating {
     display: flex;
     img {
-      width: 2rem;
-      height: 2rem;
+      width: 1.6rem;
+      height: 1.6rem;
     }
   }
   &__cancelled {
@@ -258,6 +298,51 @@
     background: var(--pm-card-secondary);
     font-size: 1.3rem;
     white-space: nowrap;
+  }
+}
+.app .pm-account.pm-history {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 4.8rem 6rem 7.2rem;
+  .pm-account__heading h1 {
+    font-size: 2.8rem;
+  }
+
+  > .pm-account__role {
+    align-self: flex-start;
+  }
+
+  .pm-meals__section > h2 {
+    margin: 0;
+  }
+  .pm-history__cancellation .pm-form-card,
+  .pm-history__review .pm-form-card {
+    width: 100%;
+    margin: 1.6rem 0 0;
+    padding: 1.6rem;
+  }
+  .pm-history__cancellation details {
+    width: 100%;
+    summary {
+      cursor: pointer;
+    }
+  }
+  .pm-meals__sections {
+    padding-top: 2.8rem;
+    border-top: 1px solid #cbcdd1;
+  }
+  .pm-history__row > div {
+    min-width: 0;
+  }
+  .pm-history__row h3,
+  .pm-history__booking h3 {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 700px) {
+  .app .pm-account.pm-history {
+    padding: 3.2rem 1.6rem 4.8rem;
   }
 }
 .pm-history--host {

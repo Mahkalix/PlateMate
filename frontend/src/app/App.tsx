@@ -4,6 +4,8 @@ import { AboutPage } from "./pages/AboutPage";
 import { HostPage } from "./pages/HostPage";
 import { RequireSession, useSession } from "./Session";
 import { ProfileWizard } from "./pages/ProfileWizard";
+import { MessagesPage } from "./pages/MessagesPage";
+import { WalletPage } from "./pages/WalletPage";
 import {
   ConnectedProfile,
   ConnectedExplorer,
@@ -56,6 +58,19 @@ export function App() {
       </RequireSession>
     );
   if (route === "#/explorer") return <ConnectedExplorer />;
+  const messages = route.match(/^#\/messages(?:\/([^/]+))?$/);
+  if (messages)
+    return (
+      <RequireSession>
+        <MessagesPage peer={messages[1]} />
+      </RequireSession>
+    );
+  if (/^#\/portefeuille\/(hote|invite)$/.test(route))
+    return (
+      <RequireSession>
+        <WalletPage key={route} host={route.endsWith("/hote")} />
+      </RequireSession>
+    );
   const experience = route.match(/^#\/experience\/([^/]+)\/([^/]+)$/);
   if (experience)
     return (

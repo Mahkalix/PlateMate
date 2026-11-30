@@ -35,6 +35,13 @@ type Card = {
   kind: string;
   ambience: string;
   description?: string;
+  languages?: string[];
+  themes?: string[];
+  neighborhood?: string;
+  isVerified?: boolean;
+  averageRating?: number | null;
+  reviewCount?: number;
+  guestsWelcomed?: number;
   contributionCents?: number;
   slots?: { id: string; startsAt: string; remainingPlaces: number }[];
 };
@@ -51,6 +58,10 @@ type Booking = {
 };
 type Meal = {
   id?: string;
+  contextId?: string;
+  hostId?: string;
+  hostFirstName?: string;
+  hostLastInitial?: string;
   slotId: string;
   title: string;
   startsAt: string;
@@ -59,6 +70,8 @@ type Meal = {
   capacity?: number;
   pendingRequests?: number;
   myRating?: number;
+  refundedCents?: number;
+  cancelledBy?: "guest" | "host";
   address?: Table["address"];
 };
 type MealResponse = {
@@ -88,7 +101,7 @@ const statusLabel: Record<string, string> = {
   completed: "Terminée",
 };
 
-function useLoad<T>(path: string) {
+export function useLoad<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
@@ -110,7 +123,7 @@ function useLoad<T>(path: string) {
   return { data, error, reload: () => setVersion((n) => n + 1) };
 }
 
-function Shell({
+export function Shell({
   title,
   children,
   name,
@@ -123,10 +136,13 @@ function Shell({
   name = session.draftName || session.profile?.firstName || name;
   const route = window.location.hash;
   const accountPage =
-    /^#\/(mon-profil|mes-repas|profil|candidature)(\/|$)/.test(route);
+    /^#\/(mon-profil|mes-repas|portefeuille|profil|candidature)(\/|$)/.test(
+      route,
+    );
   const role =
     route.includes("/hote") || route === "#/candidature" ? "hote" : "invite";
   const meals = route.startsWith("#/mes-repas");
+  const wallet = route.startsWith("#/portefeuille");
   return (
     <div
       className={`app pm-inner-page${accountPage ? " pm-account-page" : ""}`}
@@ -135,7 +151,7 @@ function Shell({
       <main
         className={
           accountPage
-            ? `pm-account ${meals ? "pm-live pm-history" : "pm-profile"}`
+            ? `pm-account ${meals ? `pm-live pm-history${role === "hote" ? " pm-history--host" : ""}` : wallet ? "pm-wallet" : "pm-profile"}`
             : "pm-live"
         }
       >
@@ -147,7 +163,7 @@ function Shell({
               <nav className="pm-account__tabs" aria-label="Mon compte">
                 <a
                   href={`#/mon-profil/${role}`}
-                  aria-current={!meals ? "page" : undefined}
+                  aria-current={!meals && !wallet ? "page" : undefined}
                 >
                   Profil
                 </a>
@@ -157,26 +173,34 @@ function Shell({
                 >
                   Mes repas
                 </a>
+                <a
+                  href={`#/portefeuille/${role}`}
+                  aria-current={wallet ? "page" : undefined}
+                >
+                  Portefeuille
+                </a>
               </nav>
             </div>
-            <nav className="pm-account__role" aria-label="Choisir mon espace">
-              <a
-                href={`#/${meals ? "mes-repas" : "mon-profil"}/invite`}
-                aria-current={role === "invite" ? "true" : undefined}
-              >
-                Espace invité
-              </a>
-              <a
-                href={`#/${meals ? "mes-repas" : "mon-profil"}/hote`}
-                aria-current={role === "hote" ? "true" : undefined}
-              >
-                Espace hôte
-              </a>
-            </nav>
+            {!wallet && (
+              <nav className="pm-account__role" aria-label="Choisir mon espace">
+                <a
+                  href={`#/${meals ? "mes-repas" : "mon-profil"}/invite`}
+                  aria-current={role === "invite" ? "page" : undefined}
+                >
+                  Je suis invité
+                </a>
+                <a
+                  href={`#/${meals ? "mes-repas" : "mon-profil"}/hote`}
+                  aria-current={role === "hote" ? "page" : undefined}
+                >
+                  J’invite
+                </a>
+              </nav>
+            )}
           </>
         )}
-        {accountPage && (
-          <h2 className={meals ? undefined : "pm-profile__title"}>{title}</h2>
+        {accountPage && !meals && !wallet && (
+          <h2 className="pm-profile__title">{title}</h2>
         )}
         {children}
       </main>
@@ -184,7 +208,13 @@ function Shell({
     </div>
   );
 }
-function LoadState({ error, retry }: { error: string; retry: () => void }) {
+export function LoadState({
+  error,
+  retry,
+}: {
+  error: string;
+  retry: () => void;
+}) {
   return error ? (
     <div>
       <p role="alert">{error}</p>
@@ -228,12 +258,14 @@ function ActionForm({
   success = "Enregistré.",
   after,
   disabled = false,
+  submitLabel = "Valider",
 }: {
   children: ReactNode;
   submit: (data: FormData) => Promise<unknown>;
   success?: string;
   after?: () => void;
   disabled?: boolean;
+  submitLabel?: string;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -260,7 +292,7 @@ function ActionForm({
       <fieldset disabled={busy || disabled}>
         {children}
         <button className="pm-button" type="submit">
-          {busy ? "Envoi." : "Valider"}
+          {busy ? "Envoi…" : submitLabel}
         </button>
       </fieldset>
       {error && <p role="alert">{error}</p>}
@@ -446,59 +478,293 @@ export function Experience({
     `/profiles/${encodeURIComponent(hostId)}/contexts/${encodeURIComponent(contextId)}`,
   );
   return (
-    <Shell title={state.data?.contextTitle || "Expérience"}>
+    <div className="app pm-inner-page">
+      <HomeHeader />
+      <main className="pm-experience">
+        <nav aria-label="Fil d’Ariane" className="pm-experience__breadcrumb">
+          <a href="#accueil">Accueil</a>
+          <span>/</span>
+          <a href="#/explorer">Explorer</a>
+          <span>/</span>
+          <span>{state.data?.contextTitle || "Expérience"}</span>
+        </nav>
+        {!state.data ? (
+          <LoadState error={state.error} retry={state.reload} />
+        ) : (
+          <div className="pm-experience__layout">
+            <div>
+              <header className="pm-experience__hero">
+                <p>
+                  {state.data.kind} · {state.data.city}
+                </p>
+                <h1>{state.data.contextTitle}</h1>
+                <p>
+                  Chez {state.data.firstName}
+                  {state.data.isVerified && (
+                    <span className="pm-experience__verified">
+                      <img src="/account/447fc.svg" alt="" /> Hôte vérifié
+                    </span>
+                  )}
+                </p>
+              </header>
+              <section className="pm-experience__section">
+                <h2>Le repas</h2>
+                <dl className="pm-experience__facts">
+                  <div>
+                    <dt>Cuisine</dt>
+                    <dd>{state.data.kind}</dd>
+                  </div>
+                  <div>
+                    <dt>Ambiance</dt>
+                    <dd>{state.data.ambience}</dd>
+                  </div>
+                  {!!state.data.languages?.length && (
+                    <div>
+                      <dt>Langues</dt>
+                      <dd>{state.data.languages.join(", ")}</dd>
+                    </div>
+                  )}
+                  {!!state.data.themes?.length && (
+                    <div>
+                      <dt>Autour de la table</dt>
+                      <dd>{state.data.themes.join(", ")}</dd>
+                    </div>
+                  )}
+                </dl>
+              </section>
+              <ExperienceReviews
+                hostId={hostId}
+                rating={state.data.averageRating}
+                count={state.data.reviewCount}
+              />
+              <section className="pm-experience__section">
+                <h2>À savoir avant de venir</h2>
+                <div className="pm-experience__facts">
+                  <div>
+                    <h3>Lieu du repas</h3>
+                    <p>
+                      {state.data.city}
+                      {state.data.neighborhood &&
+                        ` · ${state.data.neighborhood}`}
+                    </p>
+                    <p>
+                      L’adresse est visible dans votre réservation une fois
+                      acceptée.
+                    </p>
+                  </div>
+                  <div>
+                    <h3>Contraintes alimentaires</h3>
+                    <p>
+                      Contactez l’hôte pour préciser vos besoins avant de
+                      réserver.
+                    </p>
+                  </div>
+                </div>
+              </section>
+              <section className="pm-experience__section">
+                <h2>Votre hôte</h2>
+                <div className="pm-experience__host">
+                  <span className="pm-messages__avatar" aria-hidden="true">
+                    {state.data.firstName.slice(0, 1)}
+                  </span>
+                  <h3>{state.data.firstName}</h3>
+                  {state.data.guestsWelcomed != null && (
+                    <p>{state.data.guestsWelcomed} convives accueillis</p>
+                  )}
+                </div>
+                {state.data.description && <p>{state.data.description}</p>}
+                <a
+                  className="pm-button pm-button--outline"
+                  href={`#/messages/${encodeURIComponent(hostId)}`}
+                >
+                  Contacter
+                </a>
+              </section>
+            </div>
+            <BookingTicket key={contextId} card={state.data} />
+          </div>
+        )}
+      </main>
+      <HomeFooter />
+    </div>
+  );
+}
+
+function BookingTicket({ card }: { card: Card }) {
+  const available =
+    card.slots?.filter((slot) => slot.remainingPlaces > 0) || [];
+  const [selectedId, setSelectedId] = useState(available[0]?.id || "");
+  const [partySize, setPartySize] = useState(1);
+  const selected = available.find((slot) => slot.id === selectedId);
+  const total = (
+    ((card.contributionCents || 0) * partySize) /
+    100
+  ).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  return (
+    <aside className="pm-ticket">
+      <h2>PlateMate</h2>
+      <p className="pm-ticket__meal">
+        {card.contextTitle}
+        <br />
+        Chez {card.firstName}
+      </p>
+      {!selected ? (
+        <p>Aucun créneau disponible.</p>
+      ) : (
+        <ActionForm
+          submitLabel="Réserver ce repas"
+          success="Demande envoyée à l’hôte. Retrouvez-la dans Mes repas."
+          submit={(data) =>
+            api(
+              "/bookings",
+              json("POST", {
+                slotId: selected.id,
+                partySize: Number(data.get("partySize")),
+              }),
+            )
+          }
+        >
+          <fieldset className="pm-ticket__dates">
+            <legend>Choisir une date</legend>
+            {available.map((slot) => (
+              <label key={slot.id}>
+                <input
+                  type="radio"
+                  name="slot"
+                  value={slot.id}
+                  checked={selected.id === slot.id}
+                  onChange={() => {
+                    setSelectedId(slot.id);
+                    setPartySize(1);
+                  }}
+                />
+                <span>
+                  {date(slot.startsAt)}
+                  <small>{slot.remainingPlaces} places disponibles</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <label>
+            Invités
+            <input
+              name="partySize"
+              type="number"
+              min={1}
+              max={selected.remainingPlaces}
+              value={partySize}
+              required
+              onChange={(event) => setPartySize(Number(event.target.value))}
+            />
+          </label>
+          <div className="pm-ticket__total">
+            <span>Total</span>
+            <strong>{total}</strong>
+          </div>
+          <p className="pm-ticket__help">
+            La réservation est soumise à la confirmation de l’hôte.
+          </p>
+        </ActionForm>
+      )}
+      <a className="pm-history__link" href="#/mes-repas/invite">
+        Voir mes demandes
+      </a>
+    </aside>
+  );
+}
+
+function ExperienceReviews({
+  hostId,
+  rating,
+  count,
+}: {
+  hostId: string;
+  rating?: number | null;
+  count?: number;
+}) {
+  const [sort, setSort] = useState("recent");
+  const [offset, setOffset] = useState(0);
+  const state = useLoad<{
+    items: {
+      authorFirstName: string;
+      rating: number;
+      comment: string;
+      createdAt: string;
+    }[];
+    nextOffset: number | null;
+  }>(
+    `/profiles/${encodeURIComponent(hostId)}/reviews?sort=${sort}&offset=${offset}&limit=4`,
+  );
+  return (
+    <section className="pm-experience__section">
+      <div className="pm-experience__review-heading">
+        <h2>
+          {rating != null
+            ? `${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} · ${count || 0} avis`
+            : "Les avis"}
+        </h2>
+        <label>
+          Trier
+          <select
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value);
+              setOffset(0);
+            }}
+          >
+            <option value="recent">Plus récents</option>
+            <option value="highest">Meilleures notes</option>
+            <option value="lowest">Notes les plus basses</option>
+          </select>
+        </label>
+      </div>
       {!state.data ? (
         <LoadState error={state.error} retry={state.reload} />
       ) : (
         <>
-          <p>
-            Chez {state.data.firstName} à {state.data.city}
-          </p>
-          <p>{state.data.description}</p>
-          <p>
-            Participation par personne :{" "}
-            {((state.data.contributionCents || 0) / 100).toLocaleString(
-              "fr-FR",
-              { style: "currency", currency: "EUR" },
+          {state.data.items.length === 0 ? (
+            <p>Aucun avis pour le moment.</p>
+          ) : (
+            <div className="pm-experience__reviews">
+              {state.data.items.map((review, index) => (
+                <article key={`${review.createdAt}-${index}`}>
+                  <header>
+                    <strong>{review.authorFirstName}</strong>
+                    <span aria-label={`${review.rating} sur 5`}>
+                      {review.rating}/5
+                    </span>
+                  </header>
+                  <p>{review.comment}</p>
+                </article>
+              ))}
+            </div>
+          )}
+          <nav
+            aria-label="Pages des avis"
+            className="pm-experience__review-pages"
+          >
+            {offset > 0 && (
+              <button
+                type="button"
+                className="pm-history__link"
+                onClick={() => setOffset(Math.max(0, offset - 4))}
+              >
+                Avis précédents
+              </button>
             )}
-          </p>
-          {!state.data.slots?.length && <p>Aucun créneau disponible.</p>}
-          {state.data.slots?.map((slot) => (
-            <ActionForm
-              key={slot.id}
-              disabled={slot.remainingPlaces < 1}
-              success="Demande envoyée à l'hôte. Retrouvez-la dans Mes repas."
-              submit={(data) =>
-                api(
-                  "/bookings",
-                  json("POST", {
-                    slotId: slot.id,
-                    partySize: Number(data.get("partySize")),
-                  }),
-                )
-              }
-            >
-              <h2>{date(slot.startsAt)}</h2>
-              <p>{slot.remainingPlaces} places disponibles</p>
-              <label>
-                Nombre de personnes
-                <input
-                  name="partySize"
-                  type="number"
-                  defaultValue={1}
-                  min={1}
-                  max={slot.remainingPlaces}
-                  required
-                  disabled={slot.remainingPlaces < 1}
-                />
-              </label>
-              {slot.remainingPlaces < 1 && <p>Ce créneau est complet.</p>}
-            </ActionForm>
-          ))}
-          <a href="#/mes-repas/invite">Voir mes demandes</a>
+            {state.data.nextOffset != null && (
+              <button
+                type="button"
+                className="pm-button pm-button--red"
+                onClick={() => setOffset(state.data!.nextOffset!)}
+              >
+                Voir plus d’avis
+              </button>
+            )}
+          </nav>
         </>
       )}
-    </Shell>
+    </section>
   );
 }
 
@@ -521,114 +787,82 @@ export function ConnectedMeals({ host = false }: { host?: boolean }) {
       ) : (
         <>
           {host && !state.data.isHost && (
-            <p>
-              <a href="#/mon-profil/hote">Activer mon profil hôte</a>
-            </p>
+            <MealEmpty
+              title="Devenez hôte"
+              description="Vous êtes invité, mais vous n’avez pas encore de compte hôte. Créez-le pour proposer vos repas et inviter vos convives."
+              icon="49d80"
+              href="#/mon-profil/hote"
+              action="Devenir hôte"
+            />
           )}
           {host && state.data.isHost && <PublishMeal after={reload} />}
-          {offset === 0 &&
-            Object.values(state.data.sections).every(
-              (items) => !items.length,
-            ) &&
-            !bookings.data.items.length && (
-              <section className="pm-form-card">
-                <h3>
-                  {host
-                    ? "Vous n'avez pas encore accueilli de repas"
-                    : "Vous n'avez pas encore réservé de repas"}
-                </h3>
-                {!host && (
-                  <a className="pm-button" href="#/explorer">
-                    Explorer les repas
-                  </a>
-                )}
-              </section>
-            )}
-          <div className="pm-meals__sections">
-            {(
-              [
-                ["upcoming", "À venir"],
-                ["past", "Repas passés"],
-                ["cancelled", "Annulés ou refusés"],
-              ] as const
-            ).map(([section, title]) => (
-              <section className="pm-meals__section" key={section}>
-                <h2>{title}</h2>
-                {!state.data!.sections[section].length && (
-                  <p>Aucun repas dans cette rubrique.</p>
-                )}
-                <div className="pm-history__list">
-                  {state.data!.sections[section].map((meal) => (
-                    <article
-                      className="pm-history__row"
-                      key={meal.id || meal.slotId}
+          {(!host || state.data.isHost) && (
+            <div className="pm-meals__sections">
+              {(
+                [
+                  ["upcoming", host ? "À venir" : "Prochain repas"],
+                  ["past", "Passés"],
+                  ["cancelled", "Annulés et remboursés"],
+                ] as const
+              ).map(([section, title]) => (
+                <section className="pm-meals__section" key={section}>
+                  <h2>{title}</h2>
+                  {!state.data!.sections[section].length && (
+                    <MealEmpty
+                      title={
+                        section === "upcoming"
+                          ? "Aucun repas à venir"
+                          : section === "past"
+                            ? "Aucun repas passé"
+                            : "Aucun repas annulé"
+                      }
+                      description={
+                        section === "upcoming"
+                          ? host
+                            ? "Proposez votre prochain repas et accueillez vos convives."
+                            : "Vous n’avez pas encore de table réservée. Trouvez un hôte qui partage vos centres d’intérêt."
+                          : section === "past"
+                            ? "Vos repas passés apparaîtront ici."
+                            : "Les repas annulés et leurs remboursements apparaîtront ici."
+                      }
+                      icon={
+                        section === "upcoming"
+                          ? "58e08"
+                          : section === "past"
+                            ? "e0d5a"
+                            : "76507"
+                      }
+                      href={
+                        section === "upcoming" && !host
+                          ? "#/explorer"
+                          : undefined
+                      }
+                      action="Explorer les expériences"
+                    />
+                  )}
+                  {state.data!.sections[section].length > 0 && (
+                    <div
+                      className={
+                        section === "upcoming" && !host
+                          ? "pm-history__reservations"
+                          : "pm-history__list"
+                      }
                     >
-                      <div>
-                        <h3>{meal.title}</h3>
-                        <p>{date(meal.startsAt)}</p>
-                        {meal.status && <p>{statusLabel[meal.status]}</p>}
-                        {host && (
-                          <p>
-                            {meal.confirmedPlaces}/{meal.capacity} places
-                            confirmées à {meal.pendingRequests} demandes
-                          </p>
-                        )}
-                        {meal.address && (
-                          <p>
-                            Adresse : {meal.address.street},{" "}
-                            {meal.address.postalCode} {meal.address.city}.{" "}
-                            {meal.address.instructions}
-                          </p>
-                        )}
-                        {!host &&
-                          meal.id &&
-                          ["pending", "accepted"].includes(
-                            meal.status || "",
-                          ) && <AllergyConsent bookingId={meal.id} />}
-                        {!host &&
-                          meal.id &&
-                          meal.status === "completed" &&
-                          (meal.myRating ? (
-                            <p>Votre note : {meal.myRating}/5</p>
-                          ) : (
-                            <ActionForm
-                              after={reload}
-                              submit={(data) =>
-                                api(
-                                  `/bookings/${meal.id}/review`,
-                                  json("POST", {
-                                    rating: Number(data.get("rating")),
-                                    comment: String(data.get("comment")),
-                                  }),
-                                )
-                              }
-                            >
-                              <h3>Votre avis</h3>
-                              <label>
-                                Note sur 5
-                                <input
-                                  name="rating"
-                                  type="number"
-                                  min={1}
-                                  max={5}
-                                  required
-                                />
-                              </label>
-                              <Field
-                                name="comment"
-                                label="Commentaire"
-                                maxLength={1000}
-                                required
-                              />
-                            </ActionForm>
-                          ))}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
+                      {state.data!.sections[section].map((meal) => (
+                        <MealCard
+                          key={meal.id || meal.slotId}
+                          meal={meal}
+                          host={host}
+                          section={section}
+                          after={reload}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ))}
+            </div>
+          )}
           {offset > 0 && (
             <button onClick={() => setOffset(Math.max(0, offset - 50))}>
               Repas précédents
@@ -639,20 +873,301 @@ export function ConnectedMeals({ host = false }: { host?: boolean }) {
               Repas suivants
             </button>
           )}
-          <section>
-            <h2>{host ? "Gérer les demandes" : "Mes réservations"}</h2>
-            {bookings.data.items.map((booking) => (
-              <BookingActions
-                key={booking.id}
-                booking={booking}
-                host={host}
-                after={reload}
-              />
-            ))}
-          </section>
+          {bookings.data.items.length > 0 && (
+            <section className="pm-meals__section" id="booking-requests">
+              <h2>{host ? "Gérer les demandes" : "Mes réservations"}</h2>
+              {bookings.data.items.map((booking) => (
+                <BookingActions
+                  key={booking.id}
+                  booking={booking}
+                  host={host}
+                  after={reload}
+                />
+              ))}
+            </section>
+          )}
         </>
       )}
     </Shell>
+  );
+}
+
+function MealEmpty({
+  title,
+  description,
+  icon,
+  href,
+  action,
+}: {
+  title: string;
+  description: string;
+  icon: string;
+  href?: string;
+  action?: string;
+}) {
+  return (
+    <div className="pm-meals__empty">
+      <span className="pm-meals__icon">
+        <img src={`/account/${icon}.svg`} alt="" />
+      </span>
+      <div>
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+      {href && (
+        <a className="pm-button pm-button--yellow" href={href}>
+          {action}
+          <img src="/account/eb2be.svg" alt="" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function MealCard({
+  meal,
+  host,
+  section,
+  after,
+}: {
+  meal: Meal;
+  host: boolean;
+  section: "upcoming" | "past" | "cancelled";
+  after: () => void;
+}) {
+  const [showGuests, setShowGuests] = useState(false);
+  const moment = new Date(meal.startsAt);
+  const menu =
+    meal.hostId && meal.contextId
+      ? `#/experience/${encodeURIComponent(meal.hostId)}/${encodeURIComponent(meal.contextId)}`
+      : undefined;
+  const hostName = [
+    meal.hostFirstName,
+    meal.hostLastInitial && `${meal.hostLastInitial}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  if (section === "upcoming" && !host)
+    return (
+      <article className="pm-history__upcoming">
+        <div className="pm-history__booking">
+          <div>
+            <span
+              className={`pm-history__confirmed${meal.status === "pending" ? " is-pending" : ""}`}
+            >
+              {meal.status === "accepted" && (
+                <img src="/account/447fc.svg" alt="" />
+              )}
+              {meal.status === "accepted"
+                ? "Confirmé"
+                : statusLabel[meal.status || "pending"]}
+            </span>
+            <h3>{meal.title}</h3>
+            <p>
+              <time dateTime={meal.startsAt}>{date(meal.startsAt)}</time>
+            </p>
+          </div>
+          <div>
+            {hostName && (
+              <div className="pm-history__host">
+                <span aria-hidden="true">
+                  {meal.hostFirstName?.slice(0, 1)}
+                  {meal.hostLastInitial}
+                </span>
+                <strong>{hostName}</strong>
+              </div>
+            )}
+            {meal.address && (
+              <address>
+                <strong>Adresse</strong>
+                <span>
+                  {meal.address.street}, {meal.address.postalCode}{" "}
+                  {meal.address.city}
+                </span>
+                {meal.address.instructions && (
+                  <span>{meal.address.instructions}</span>
+                )}
+              </address>
+            )}
+            {menu && (
+              <a className="pm-history__link" href={menu}>
+                Voir le menu
+              </a>
+            )}
+          </div>
+        </div>
+        {meal.id && (
+          <aside className="pm-history__cancellation">
+            <h3>Ma réservation</h3>
+            <button
+              className="pm-history__link"
+              type="button"
+              onClick={() =>
+                document
+                  .getElementById("booking-requests")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+            >
+              Gérer ma réservation
+            </button>
+            {["pending", "accepted"].includes(meal.status || "") && (
+              <details>
+                <summary>Partage des allergies</summary>
+                <AllergyConsent bookingId={meal.id} />
+              </details>
+            )}
+          </aside>
+        )}
+      </article>
+    );
+  return (
+    <article className="pm-history__row">
+      <div
+        className={
+          host && section === "upcoming" ? "pm-history__meal" : undefined
+        }
+      >
+        {host && section === "upcoming" && (
+          <time dateTime={meal.startsAt} className="pm-history__date">
+            <span>
+              {moment.toLocaleDateString("fr-FR", { weekday: "short" })}
+            </span>
+            <strong>{moment.getDate()}</strong>
+            <span>
+              {moment.toLocaleDateString("fr-FR", { month: "short" })}
+            </span>
+          </time>
+        )}
+        <div>
+          <h3>{meal.title}</h3>
+          <p>
+            <time dateTime={meal.startsAt}>
+              {host && section === "upcoming"
+                ? moment.toLocaleTimeString("fr-FR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : moment.toLocaleDateString("fr-FR", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                  })}
+            </time>
+            {hostName && ` · Hôte : ${hostName}`}
+            {section === "cancelled" &&
+              ` · ${statusLabel[meal.status || "cancelled"]}`}
+          </p>
+          {host && (
+            <span
+              className={`pm-history__status${meal.capacity && (meal.confirmedPlaces || 0) >= meal.capacity ? " is-full" : ""}`}
+            >
+              {meal.capacity && (meal.confirmedPlaces || 0) >= meal.capacity
+                ? "Complet"
+                : `Invités : ${meal.confirmedPlaces || 0}/${meal.capacity || 0}`}
+            </span>
+          )}
+        </div>
+      </div>
+      {host && section === "upcoming" && (
+        <details
+          className="pm-history__guests"
+          onToggle={(event) => setShowGuests(event.currentTarget.open)}
+        >
+          <summary className="pm-button pm-button--outline">
+            Voir les invités
+          </summary>
+          {showGuests && <Guests slotId={meal.slotId} />}
+        </details>
+      )}
+      {!host &&
+        section === "past" &&
+        meal.id &&
+        (meal.myRating ? (
+          <span
+            className="pm-history__rating"
+            aria-label={`Votre note : ${meal.myRating} sur 5`}
+          >
+            {Array.from({ length: meal.myRating }, (_, i) => (
+              <img key={i} src="/account/6c36e.svg" alt="" />
+            ))}
+          </span>
+        ) : (
+          <details className="pm-history__review">
+            <summary className="pm-history__link">Noter l’hôte</summary>
+            <ActionForm
+              after={after}
+              submit={(data) =>
+                api(
+                  `/bookings/${meal.id}/review`,
+                  json("POST", {
+                    rating: Number(data.get("rating")),
+                    comment: String(data.get("comment")),
+                  }),
+                )
+              }
+            >
+              <label>
+                Note sur 5
+                <input name="rating" type="number" min={1} max={5} required />
+              </label>
+              <Field
+                name="comment"
+                label="Commentaire"
+                maxLength={1000}
+                required
+              />
+            </ActionForm>
+          </details>
+        ))}
+      {!!meal.refundedCents && (
+        <span className="pm-history__refund">
+          Remboursé{" "}
+          {(meal.refundedCents / 100).toLocaleString("fr-FR", {
+            style: "currency",
+            currency: "EUR",
+          })}
+        </span>
+      )}
+    </article>
+  );
+}
+
+function Guests({ slotId }: { slotId: string }) {
+  const state = useLoad<{
+    guests: { firstName: string; partySize: number }[];
+    pendingRequests: number;
+  }>(`/me/slots/${encodeURIComponent(slotId)}/guests`);
+  if (!state.data)
+    return <LoadState error={state.error} retry={state.reload} />;
+  return (
+    <div className="pm-history__guest-list">
+      {state.data.guests.length === 0 ? (
+        <p>Aucun invité confirmé.</p>
+      ) : (
+        <ul>
+          {state.data.guests.map((guest, index) => (
+            <li key={index}>
+              {guest.firstName} · {guest.partySize}{" "}
+              {guest.partySize > 1 ? "places" : "place"}
+            </li>
+          ))}
+        </ul>
+      )}
+      {state.data.pendingRequests > 0 && (
+        <p>{state.data.pendingRequests} demandes en attente.</p>
+      )}
+      <button
+        className="pm-history__link"
+        type="button"
+        onClick={() =>
+          document
+            .getElementById("booking-requests")
+            ?.scrollIntoView({ behavior: "smooth" })
+        }
+      >
+        Gérer les demandes
+      </button>
+    </div>
   );
 }
 
@@ -784,8 +1299,10 @@ function SharedAllergies({ bookingId }: { bookingId: string }) {
 }
 function PublishMeal({ after }: { after: () => void }) {
   return (
-    <details>
-      <summary>Créer un repas</summary>
+    <details className="pm-history__publish">
+      <summary className="pm-button pm-button--yellow">
+        Créer un repas <img src="/account/2ea4d.svg" alt="" />
+      </summary>
       <ActionForm
         after={after}
         success="Repas publié."
