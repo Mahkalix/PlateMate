@@ -445,6 +445,7 @@ const backend = createServer(async (req, res) => {
   await cmd('Page.reload');
   await until('document.body.textContent.includes("Confirmé")');
   assert.equal(await ev('document.querySelector("address").textContent.includes("12 rue de test")'), true);
+  await until('!!document.querySelector("[name=share]")');
   assert.equal(await ev('document.querySelector("[name=share]").checked'), false);
   await ev('const select=document.querySelector("[name=status]"); select.value="cancelled"; select.form.requestSubmit()');
   await until('!document.querySelector("[name=status]") && document.body.textContent.includes("Annulée")');
