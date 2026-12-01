@@ -14,7 +14,7 @@ const identitySchema = z.object({
     .regex(/^auth0\|.+$/)
     .max(255),
   email: z.string().trim().toLowerCase().email().max(254),
-  email_verified: z.literal(true),
+  email_verified: z.boolean(),
 });
 
 export class Auth0Login {
@@ -134,12 +134,16 @@ export class Auth0Login {
         pkceCodeVerifier: verifier,
       });
       const identity = identitySchema.parse(result.claims());
+      if (!identity.email_verified)
+        throw new AuthError(401, "email_not_verified");
       return {
         issuer: this.issuer,
         subject: identity.sub,
         email: identity.email,
       };
     } catch (error) {
+      if (error instanceof AuthError && error.message === "email_not_verified")
+        throw error;
       if (
         error instanceof TypeError ||
         (error instanceof Error && error.name === "TimeoutError") ||

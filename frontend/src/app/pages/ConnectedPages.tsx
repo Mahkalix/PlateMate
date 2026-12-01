@@ -1573,11 +1573,13 @@ export function ConnectedLogin() {
   const { user, error, retry, loading } = useSession();
   const [loginError] = useState(() => {
     const code = new URLSearchParams(window.location.search).get("auth_error");
-    return code === "invalid_login"
-      ? "La connexion n’a pas abouti. Le lien a peut-être expiré ou la demande a été annulée. Relancez la connexion pour réessayer."
-      : code === "identity_provider_unavailable"
-        ? "Le service de connexion est temporairement indisponible. Réessayez dans quelques instants."
-        : "";
+    return code === "email_not_verified"
+      ? "Vérifiez votre adresse e-mail : ouvrez le lien reçu d’Auth0, puis reconnectez-vous. Consultez aussi vos courriers indésirables."
+      : code === "invalid_login"
+        ? "La connexion n’a pas abouti. Le lien a peut-être expiré ou la demande a été annulée. Relancez la connexion pour réessayer."
+        : code === "identity_provider_unavailable"
+          ? "Le service de connexion est temporairement indisponible. Réessayez dans quelques instants."
+          : "";
   });
   useEffect(() => {
     const url = new URL(window.location.href);

@@ -78,9 +78,11 @@ export function authController(service: AuthService, provider: Auth0Login) {
     } catch (error) {
       if (
         error instanceof AuthError &&
-        ["invalid_login", "identity_provider_unavailable"].includes(
-          error.message,
-        ) &&
+        [
+          "invalid_login",
+          "email_not_verified",
+          "identity_provider_unavailable",
+        ].includes(error.message) &&
         req.get("accept")?.includes("text/html")
       ) {
         const destination = new URL(provider.appOrigin);

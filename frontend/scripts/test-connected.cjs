@@ -778,6 +778,10 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev(`document.querySelector('.pm-login a[href="/auth/login"]').textContent.trim()`),'Se connecter');
   assert.equal(await ev('window.location.search'),'');
   await captureAudit('login-error');
+  await cmd('Page.navigate',{url:origin+'/?auth_error=email_not_verified#/connexion'});
+  await until('document.body.textContent.includes("Vérifiez votre adresse e-mail")');
+  assert.equal(await ev('window.location.search'),'');
+  assert.equal(await ev(`document.querySelector('.pm-login a[href="/auth/login"]').textContent.trim()`),'Se connecter');
   console.log('PASS: protected route, cookie refresh, profile persistence, host application/drafts/consent/return intent, explorer, booking, private consent, cancellation, responsive layout, error recovery, logout (API fixture).');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { ws?.close(); browser?.kill(); web?.kill(); backend.closeAllConnections(); backend.close(); });
 
