@@ -302,6 +302,15 @@ it("US14 / Après la rencontre : contrôle participant, completed et doublon", a
     .set("Authorization", other.auth)
     .expect(422);
   await api
+    .get(reviews + "?sort=highest&limit=1&path=profiles%2Freviews")
+    .set("Authorization", other.auth)
+    .expect(200, page);
+  for (const query of ["limit=51", "offset=-1", "sort=recent&sort=highest"])
+    await api
+      .get(reviews + "?" + query)
+      .set("Authorization", other.auth)
+      .expect(422);
+  await api
     .get(reviews + "?offset=1")
     .set("Authorization", other.auth)
     .expect(200, { items: [], nextOffset: null });
