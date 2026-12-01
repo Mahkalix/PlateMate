@@ -19,6 +19,7 @@ let mealDraft = null;
 let publishedDraftId = null, losePublicationResponse = true, publicationCount = 0;
 let submittedFeedback = null, reportCount = 0;
 let payoutRequested = false;
+let payoutAvailableCents = 6375;
 let walletRefreshCount = 0;
 let checkoutRequests = [], checkoutPaid = false;
 let hostRequestsScenario = false, guestPaymentRequests = 0;
@@ -101,7 +102,7 @@ const backend = createServer(async (req, res) => {
   }
   if (route.startsWith('/me/wallet/checkouts/')) return send({amountCents:2550,credited:checkoutPaid});
   if (route === '/me/host/settlements') return send({ items: [...walletBookings.slice(0,7).map((b,index) => ({ bookingId:b.id,cents:6375,state:walletStates[index] })),{bookingId:'66666666-6666-4666-8666-666666666666',sourceBookingId:bookingId,kind:'tip',cents:200,state:'pending'}] });
-  if (route === '/me/host/payout-account') return send({ configured: true, payoutsEnabled: hostPayoutsEnabled, availableCents: payoutRequested ? 0 : 6375, bank: { country: 'FR', last4: '4821', holder: 'Camille' } });
+  if (route === '/me/host/payout-account') return send({ configured: true, payoutsEnabled: hostPayoutsEnabled, availableCents: payoutRequested ? 0 : payoutAvailableCents, bank: { country: 'FR', last4: '4821', holder: 'Camille' } });
   if (route === '/me/host/settlements/refresh') { walletRefreshCount++; return send({ queued:true },202); }
   if (route === '/me/host/payouts') { const queuedCents=payoutRequested ? 0 : 6375; payoutRequested=true; return send({ queuedCents },202); }
   if (route === `/profiles/${hostId}/reviews`) return send({ items: [], nextOffset: null });
@@ -659,6 +660,14 @@ const backend = createServer(async (req, res) => {
   }`);
   await until('document.body.textContent.includes("Aucun repas ne correspond")');
   await ev('document.querySelector("#wallet-filters button").click()');
+  payoutAvailableCents = 85;
+  await ev('document.querySelector(".pm-wallet__history-heading .pm-history__link").click()');
+  await until('document.body.textContent.includes("Le minimum de versement est de 1 €")');
+  assert.equal(await ev('document.querySelector(".pm-wallet__balance--1 button").disabled'),true);
+  assert.equal(payoutRequested,false);
+  payoutAvailableCents = 6375;
+  await ev('document.querySelector(".pm-wallet__history-heading .pm-history__link").click()');
+  await until('!document.querySelector(".pm-wallet__balance--1 button").disabled');
   await ev('document.querySelector(".pm-wallet__balance--1 button").click()');
   await until('document.body.textContent.includes("Le versement de")');
   assert.equal(payoutRequested,true);

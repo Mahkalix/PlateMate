@@ -121,6 +121,8 @@ export function errorMessage(error: unknown): string {
         "La session de rechargement a expiré. Réessayez pour en ouvrir une nouvelle.",
       payout_account_incomplete:
         "Complétez les informations demandées par Stripe avant un versement.",
+      payout_minimum:
+        "Le minimum de versement est de 1 €. Attendez que vos revenus disponibles atteignent ce montant.",
       already_booked:
         "Vous avez déjà une demande pour ce créneau. Consultez Mes repas.",
       profile_consent_required:

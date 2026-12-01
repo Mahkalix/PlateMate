@@ -1,15 +1,57 @@
 import type pg from "pg";
-import type Stripe from "stripe";
+import { randomUUID } from "node:crypto";
+import Stripe from "stripe";
 import { testStripe } from "../stripe.js";
 
 type Settlement = {
   booking_id: string;
+  host_id: string;
+  payout_group_id: string | null;
+  transfer_attempt_id: string | null;
   account: string;
   cents: number;
   state: "pending" | "transferred" | "processing";
   payout_id: string;
   attempted_at: Date | null;
 };
+
+async function advancePayoutGroup(
+  client: pg.PoolClient,
+  stripe: Stripe,
+  settlement: Settlement,
+) {
+  const rows = (
+    await client.query<Settlement>(
+      "SELECT * FROM settlements WHERE payout_group_id=$1 AND host_id=$2 AND state='transferred' AND payout_requested ORDER BY booking_id FOR UPDATE",
+      [settlement.payout_group_id, settlement.host_id],
+    )
+  ).rows;
+  if (!rows.length) return;
+  const amount = rows.reduce((sum, row) => sum + row.cents, 0);
+  if (rows.every((row) => !row.attempted_at)) {
+    if (await canStartMovement(stripe, { ...settlement, cents: amount }))
+      await client.query(
+        "UPDATE settlements SET attempted_at=now(),next_attempt_at=now()+interval '30 seconds' WHERE payout_group_id=$1 AND host_id=$2",
+        [settlement.payout_group_id, settlement.host_id],
+      );
+    return;
+  }
+  const payout = await stripe.payouts.create(
+    {
+      amount,
+      currency: "eur",
+      metadata: { payoutGroupId: settlement.payout_group_id! },
+    },
+    {
+      stripeAccount: settlement.account,
+      idempotencyKey: "payout-group-" + settlement.payout_group_id,
+    },
+  );
+  await client.query(
+    "UPDATE settlements SET state='processing',payout_id=$3,next_attempt_at=now()+interval '15 minutes' WHERE payout_group_id=$1 AND host_id=$2",
+    [settlement.payout_group_id, settlement.host_id, payout.id],
+  );
+}
 
 async function canStartMovement(stripe: Stripe, settlement: Settlement) {
   const account = await stripe.accounts.retrieve(settlement.account);
@@ -40,6 +82,10 @@ async function advanceSettlement(
       );
     return;
   }
+  if (settlement.state === "transferred" && settlement.payout_group_id) {
+    await advancePayoutGroup(client, stripe, settlement);
+    return;
+  }
   // On enregistre la première tentative avant de contacter Stripe. Si sa réponse
   // se perd, la tentative suivante réutilise la même clé pour éviter un double paiement.
   if (!settlement.attempted_at) {
@@ -58,7 +104,14 @@ async function advanceSettlement(
         destination: settlement.account,
         transfer_group: settlement.booking_id,
       },
-      { idempotencyKey: "transfer-" + settlement.booking_id },
+      {
+        idempotencyKey:
+          "transfer-" +
+          settlement.booking_id +
+          (settlement.transfer_attempt_id
+            ? "-" + settlement.transfer_attempt_id
+            : ""),
+      },
     );
     await client.query(
       "UPDATE settlements SET state='transferred',transfer_id=$2,attempted_at=NULL WHERE booking_id=$1",
@@ -105,6 +158,18 @@ export async function settleNext(db: pg.Pool, reference?: string) {
     );
     const settlement = result.rows[0];
     if (settlement) {
+      if (
+        settlement.state === "transferred" &&
+        !(
+          await client.query(
+            "SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS locked",
+            ["host-payout-" + settlement.host_id],
+          )
+        ).rows[0].locked
+      ) {
+        await client.query("COMMIT");
+        return;
+      }
       await client.query(
         "UPDATE settlements SET next_attempt_at=now()+CASE WHEN state='processing' THEN interval '15 minutes' ELSE interval '30 seconds' END WHERE booking_id=$1",
         [settlement.booking_id],
@@ -115,6 +180,36 @@ export async function settleNext(db: pg.Pool, reference?: string) {
         await advanceSettlement(client, settlement);
       } catch (err) {
         await client.query("ROLLBACK TO SAVEPOINT movement");
+        if (
+          settlement.state === "pending" &&
+          err instanceof Stripe.errors.StripeInvalidRequestError &&
+          err.statusCode === 400 &&
+          err.code === "balance_insufficient"
+        ) {
+          await client.query(
+            "UPDATE settlements SET attempted_at=NULL,transfer_attempt_id=$2 WHERE booking_id=$1",
+            [settlement.booking_id, randomUUID()],
+          );
+          await client.query("COMMIT");
+          return;
+        }
+        if (
+          settlement.state === "transferred" &&
+          err instanceof Stripe.errors.StripeInvalidRequestError &&
+          err.statusCode === 400 &&
+          err.code === "amount_too_small"
+        ) {
+          await client.query(
+            "UPDATE settlements SET payout_requested=false,payout_group_id=NULL,attempted_at=NULL WHERE host_id=$1 AND state='transferred' AND (booking_id=$2 OR ($3::uuid IS NOT NULL AND payout_group_id=$3))",
+            [
+              settlement.host_id,
+              settlement.booking_id,
+              settlement.payout_group_id,
+            ],
+          );
+          await client.query("COMMIT");
+          return;
+        }
         await client.query("COMMIT");
         throw err;
       }
