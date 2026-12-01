@@ -8,6 +8,7 @@ import { Payouts } from "../repositories/payouts.js";
 import { scheduleHostSettlements } from "../services/settlement-queue.js";
 import { walletCheckout } from "../repositories/checkout.js";
 import { rateLimit } from "express-rate-limit";
+import { provisionConnectAccount } from "../services/connect-account.js";
 export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
   const r = express.Router();
   const payouts = new Payouts(db);
@@ -139,21 +140,7 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
       ])
     ).rows[0]?.account;
     if (!account) {
-      const created = await stripe.accounts.create(
-        {
-          type: "express",
-          country: "FR",
-          capabilities: { transfers: { requested: true } },
-          settings: { payouts: { schedule: { interval: "manual" } } },
-        },
-        { idempotencyKey: "host-" + host },
-      );
-      account = (
-        await db.query(
-          "INSERT INTO connect_accounts VALUES($1,$2) ON CONFLICT(host_id) DO UPDATE SET host_id=excluded.host_id RETURNING account",
-          [host, created.id],
-        )
-      ).rows[0].account;
+      account = await provisionConnectAccount(db, stripe, host);
     }
     const link = await stripe.accountLinks.create({
       account,
