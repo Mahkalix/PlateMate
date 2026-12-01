@@ -354,6 +354,12 @@ const backend = createServer(async (req, res) => {
   await until('document.querySelectorAll(".pm-discovery-cards .pm-table-card").length === 8');
   assert.equal(await ev('document.querySelector("[name=date]").value'), '');
   emptyCatalogue = false;
+  await go('portefeuille/hote');
+  await until('document.body.textContent.includes("Préparez votre espace hôte")');
+  assert.equal(await ev('document.querySelectorAll(".pm-wallet__balances").length'),0,'non-host wallet has no misleading balances');
+  assert.equal(await ev('document.querySelector(\'a[href="#/candidature"]\').textContent.trim()'),'Commencer ma candidature');
+  assert.equal(await ev('!!document.querySelector(\'a[href="#/portefeuille/invite"]\')'),true,'guest can return to own wallet');
+  await captureAudit('wallet-non-host');
   await go('mon-profil/hote'); await until('!!document.querySelector(\'a[href="#/candidature"]\')');
   await ev('document.querySelector(\'a[href="#/candidature"]\').click()');
   await until('document.body.textContent.includes("Parlez-nous de vous")');
