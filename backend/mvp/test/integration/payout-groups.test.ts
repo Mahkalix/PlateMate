@@ -245,9 +245,10 @@ it("retries an uncertain grouped payout with the identical amount and key", asyn
   expect(f.payout.mock.calls[1][0]).toMatchObject({ amount: 185 });
 });
 
-it.each([true, false])(
-  "only a definitive amount_too_small rejection releases legacy funds (definitive=%s)",
-  async (definitive) => {
+it.each(["amount_too_small", "balance_insufficient", "network"])(
+  "only a definitive payout rejection releases legacy funds (%s)",
+  async (failure) => {
+    const definitive = failure !== "network";
     const f = await fixture();
     const id = await f.add();
     await pool.query(
@@ -258,7 +259,7 @@ it.each([true, false])(
       definitive
         ? new Stripe.errors.StripeInvalidRequestError({
             type: "invalid_request_error",
-            code: "amount_too_small",
+            code: failure,
             statusCode: 400,
             message: "minimum",
           })

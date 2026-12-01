@@ -197,7 +197,7 @@ export async function settleNext(db: pg.Pool, reference?: string) {
           settlement.state === "transferred" &&
           err instanceof Stripe.errors.StripeInvalidRequestError &&
           err.statusCode === 400 &&
-          err.code === "amount_too_small"
+          ["amount_too_small", "balance_insufficient"].includes(err.code ?? "")
         ) {
           await client.query(
             "UPDATE settlements SET payout_requested=false,payout_group_id=NULL,attempted_at=NULL WHERE host_id=$1 AND state='transferred' AND (booking_id=$2 OR ($3::uuid IS NOT NULL AND payout_group_id=$3))",
