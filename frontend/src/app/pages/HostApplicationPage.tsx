@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { api, errorMessage, json, ApiError } from "../api";
 import { useSession } from "../Session";
 import { HomeHeader } from "../sections/HomeHeader";
@@ -552,68 +558,85 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
               </p>
             </div>
             <div className="pm-confirmation__body">
-              <VerificationStatus />
-              <div className="pm-next-steps">
-                <h3>Prochaines étapes</h3>
-                <div>
-                  <span>1</span>
-                  <div>
-                    <strong>Vos informations sont enregistrées</strong>
-                    <p>Retrouvez-les dans votre espace hôte.</p>
-                  </div>
-                </div>
-                <div>
-                  <span>2</span>
-                  <div>
-                    <strong>Vérification de votre compte</strong>
-                    <p>Complétez les informations demandées par Stripe.</p>
-                  </div>
-                </div>
-                <div>
-                  <span>3</span>
-                  <div>
-                    <strong>Publiez votre première expérience</strong>
-                    <p>Préparez votre menu et vos créneaux.</p>
-                  </div>
-                </div>
-              </div>
-              <div className="pm-confirmation__actions">
-                <button
-                  className="pm-button pm-button--red"
-                  disabled={busy}
-                  type="button"
-                  onClick={async () => {
-                    if (busy) return;
-                    setBusy(true);
-                    setError("");
-                    try {
-                      await stripe();
-                    } catch (cause) {
-                      setError(errorMessage(cause));
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  {busy ? "Ouverture…" : "Compléter mon compte Stripe"}
-                </button>
-                <a
-                  className="pm-button pm-button--outline"
-                  href="#/creer-repas"
-                >
-                  Créer mon premier repas
-                </a>
-                <a href="#accueil" className="pm-history__link">
-                  Retour à l’accueil
-                </a>
-                <button
-                  type="button"
-                  className="pm-history__link"
-                  disabled={busy}
-                  onClick={() => setStep(1)}
-                >
-                  Modifier mes informations
-                </button>
-              </div>
+              <VerificationStatus>
+                {(payoutsEnabled) => (
+                  <>
+                    <div className="pm-next-steps">
+                      <h3>Prochaines étapes</h3>
+                      <div>
+                        <span>1</span>
+                        <div>
+                          <strong>Vos informations sont enregistrées</strong>
+                          <p>Retrouvez-les dans votre espace hôte.</p>
+                        </div>
+                      </div>
+                      <div>
+                        <span>2</span>
+                        <div>
+                          <strong>
+                            {payoutsEnabled
+                              ? "Compte Stripe prêt"
+                              : "Vérification de votre compte"}
+                          </strong>
+                          <p>
+                            {payoutsEnabled
+                              ? "Vos versements de test sont activés."
+                              : "Complétez les informations demandées par Stripe."}
+                          </p>
+                        </div>
+                      </div>
+                      <div>
+                        <span>3</span>
+                        <div>
+                          <strong>Publiez votre première expérience</strong>
+                          <p>Préparez votre menu et vos créneaux.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="pm-confirmation__actions">
+                      <button
+                        className={`pm-button pm-button--${payoutsEnabled ? "outline" : "red"}`}
+                        disabled={busy}
+                        type="button"
+                        onClick={async () => {
+                          if (busy) return;
+                          setBusy(true);
+                          setError("");
+                          try {
+                            await stripe();
+                          } catch (cause) {
+                            setError(errorMessage(cause));
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        {busy
+                          ? "Ouverture…"
+                          : payoutsEnabled
+                            ? "Modifier mon compte Stripe"
+                            : "Compléter mon compte Stripe"}
+                      </button>
+                      <a
+                        className={`pm-button pm-button--${payoutsEnabled ? "red" : "outline"}`}
+                        href="#/creer-repas"
+                      >
+                        Créer mon premier repas
+                      </a>
+                      <a href="#accueil" className="pm-history__link">
+                        Retour à l’accueil
+                      </a>
+                      <button
+                        type="button"
+                        className="pm-history__link"
+                        disabled={busy}
+                        onClick={() => setStep(1)}
+                      >
+                        Modifier mes informations
+                      </button>
+                    </div>
+                  </>
+                )}
+              </VerificationStatus>
             </div>
             <p className="pm-confirmation__help">
               Une question ?{" "}
@@ -627,14 +650,21 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
   );
 }
 
-function VerificationStatus() {
+function VerificationStatus({
+  children,
+}: {
+  children: (payoutsEnabled: boolean) => ReactNode;
+}) {
   const state = useLoad<{ payoutsEnabled: boolean }>("/me/host/payout-account");
   return state.data ? (
-    <p>
-      {state.data.payoutsEnabled
-        ? "Stripe autorise les versements sur votre compte."
-        : "La vérification Stripe reste à compléter pour recevoir vos versements."}
-    </p>
+    <>
+      <p>
+        {state.data.payoutsEnabled
+          ? "Stripe autorise les versements sur votre compte."
+          : "La vérification Stripe reste à compléter pour recevoir vos versements."}
+      </p>
+      {children(state.data.payoutsEnabled)}
+    </>
   ) : (
     <LoadState error={state.error} retry={state.reload} />
   );

@@ -20,6 +20,7 @@ let payoutRequested = false;
 let walletRefreshCount = 0;
 let checkoutRequests = [], checkoutPaid = false;
 let hostRequestsScenario = false, guestPaymentRequests = 0;
+let hostPayoutsEnabled = true;
 let browser, web, ws;
 const hostId = '11111111-1111-4111-8111-111111111111';
 const messages = [{ id: '1', senderId: hostId, body: 'Bonjour, bienvenue à ma table.', createdAt: new Date().toISOString(),readAt:null }];
@@ -98,7 +99,7 @@ const backend = createServer(async (req, res) => {
   }
   if (route.startsWith('/me/wallet/checkouts/')) return send({amountCents:2550,credited:checkoutPaid});
   if (route === '/me/host/settlements') return send({ items: [...walletBookings.slice(0,7).map((b,index) => ({ bookingId:b.id,cents:6375,state:walletStates[index] })),{bookingId:'66666666-6666-4666-8666-666666666666',sourceBookingId:bookingId,kind:'tip',cents:200,state:'pending'}] });
-  if (route === '/me/host/payout-account') return send({ configured: true, payoutsEnabled: true, availableCents: payoutRequested ? 0 : 6375, bank: { country: 'FR', last4: '4821', holder: 'Camille' } });
+  if (route === '/me/host/payout-account') return send({ configured: true, payoutsEnabled: hostPayoutsEnabled, availableCents: payoutRequested ? 0 : 6375, bank: { country: 'FR', last4: '4821', holder: 'Camille' } });
   if (route === '/me/host/settlements/refresh') { walletRefreshCount++; return send({ queued:true },202); }
   if (route === '/me/host/payouts') { const queuedCents=payoutRequested ? 0 : 6375; payoutRequested=true; return send({ queuedCents },202); }
   if (route === `/profiles/${hostId}/reviews`) return send({ items: [], nextOffset: null });
@@ -408,9 +409,17 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-host-application form").requestSubmit()');
   await until('document.body.textContent.includes("Candidature enregistrée !") && document.body.textContent.includes("Stripe autorise")');
   assert.equal(isHost,true);
+  assert.equal(await ev('document.body.textContent.includes("Compte Stripe prêt")'),true);
+  assert.equal(await ev('document.body.textContent.includes("Complétez les informations demandées par Stripe.")'),false);
+  assert.equal(await ev('document.querySelector(\'.pm-confirmation a[href="#/creer-repas"]\').classList.contains("pm-button--red")'),true);
   await captureApplication(4);
-  await cmd('Page.reload'); await until('document.body.textContent.includes("Candidature enregistrée !")');
-  await ev('[...document.querySelectorAll(".pm-confirmation button")].find(button => button.textContent.includes("Compléter mon compte Stripe")).click()');
+  hostPayoutsEnabled = false;
+  await cmd('Page.reload'); await until('document.body.textContent.includes("La vérification Stripe reste à compléter")');
+  assert.equal(await ev('document.body.textContent.includes("Compte Stripe prêt")'),false);
+  assert.equal(await ev('document.body.textContent.includes("Complétez les informations demandées par Stripe.")'),true);
+  hostPayoutsEnabled = true;
+  await cmd('Page.reload'); await until('document.body.textContent.includes("Modifier mon compte Stripe")');
+  await ev('[...document.querySelectorAll(".pm-confirmation button")].find(button => button.textContent.includes("Modifier mon compte Stripe")).click()');
   await until('document.body.textContent.includes("Lien Stripe indisponible")');
   assert.equal(stripeOnboardingRequests,1);
   await go('mon-profil/hote');
