@@ -113,6 +113,8 @@ export function errorMessage(error: unknown): string {
         "Lien Stripe indisponible. Réessayez depuis votre portefeuille.",
       stripe_test_unavailable:
         "Les paiements de test Stripe ne sont pas encore configurés.",
+      stripe_onboarding_unavailable:
+        "La création du compte Stripe est momentanément indisponible. Réessayez ; vos informations sont conservées.",
       checkout_unconfigured:
         "Le rechargement est indisponible pour le moment. Réessayez plus tard.",
       topup_expired:

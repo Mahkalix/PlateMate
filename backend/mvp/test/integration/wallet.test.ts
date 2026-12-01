@@ -32,6 +32,91 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
+it.each([
+  {
+    failure: () =>
+      new Stripe.errors.StripeInvalidRequestError({
+        type: "invalid_request_error",
+        message: "Account policy disabled",
+        statusCode: 400,
+      }),
+    rotates: true,
+    name: "validation rejection",
+  },
+  {
+    failure: () =>
+      new Stripe.errors.StripeConnectionError({
+        type: "api_error",
+        message: "Connection lost",
+      }),
+    rotates: false,
+    name: "uncertain network failure",
+  },
+  {
+    failure: () =>
+      new Stripe.errors.StripeAPIError({
+        type: "api_error",
+        message: "Provider unavailable",
+        statusCode: 500,
+      }),
+    rotates: false,
+    name: "uncertain provider failure",
+  },
+])(
+  "host onboarding recovers after $name without duplicating accounts",
+  async ({ failure, rotates }) => {
+    const api = client();
+    const { id, access } = await signedIn(api, "host-recovery@pay.test");
+    const auth = "Bearer " + access;
+    await api
+      .put("/me/profile")
+      .set("Authorization", auth)
+      .send(profile)
+      .expect(200);
+    await api.post("/me/host").set("Authorization", auth).send({}).expect(201);
+    const stripe = new Stripe("sk_test_fixture");
+    vi.spyOn(gateway, "testStripe").mockReturnValue(stripe);
+    vi.stubEnv("APP_ORIGIN", "http://localhost:8080");
+    const create = vi
+      .spyOn(stripe.accounts, "create")
+      .mockRejectedValueOnce(failure())
+      .mockResolvedValue({ id: "acct_recovered" } as never);
+    vi.spyOn(stripe.accountLinks, "create").mockResolvedValue({
+      url: "https://connect.stripe.test/start",
+    } as never);
+    const open = () =>
+      api.post("/me/host/onboarding").set("Authorization", auth);
+    await open().expect(503, { error: "stripe_onboarding_unavailable" });
+    expect(
+      (
+        await pool.query("SELECT * FROM connect_accounts WHERE host_id=$1", [
+          id,
+        ])
+      ).rowCount,
+    ).toBe(0);
+    await open().expect(200);
+    const calls = create.mock.calls as unknown as [
+      Stripe.AccountCreateParams,
+      Stripe.RequestOptions,
+    ][];
+    const firstKey = calls[0][1]?.idempotencyKey;
+    const retryKey = calls[1][1]?.idempotencyKey;
+    expect(firstKey).toBe(`host-${id}`);
+    if (rotates)
+      expect(retryKey).toMatch(new RegExp(`^host-${id}-[a-f0-9-]{36}$`));
+    expect(firstKey === retryKey).toBe(!rotates);
+    await open().expect(200);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(
+      (
+        await pool.query(
+          "SELECT account FROM connect_accounts WHERE host_id=$1",
+          [id],
+        )
+      ).rows,
+    ).toEqual([{ account: "acct_recovered" }]);
+  },
+);
 it("US17 US18 / Portefeuille et Réservations : recharge signée, débit unique, remboursement et virement après le repas", async () => {
   const api = client(),
     stripe = new Stripe("sk_test_fixture");
