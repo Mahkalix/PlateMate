@@ -1,16 +1,20 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ExperienceCards } from "../components/ExperienceCards";
 import { useSession } from "../Session";
 import { HomeHeader } from "../sections/HomeHeader";
 import { HomeFooter } from "../sections/HomeFooter";
 
 const cuisines = [
-  ["Français", "française", "d7552"],
-  ["Asiatique", "asiatique", "b34b8"],
-  ["Italien", "italienne", "e5554"],
-  ["Japonais", "japonaise", "ceee7"],
-  ["Indienne", "indienne", "fa324"],
-  ["Mexicaine", "mexicaine", "c06a3"],
+  ["Français", "française", "/explorer/d7552.png"],
+  ["Asiatique", "asiatique", "/explorer/b34b8.png"],
+  ["Italien", "italienne", "/explorer/e5554.png"],
+  ["Japonais", "japonaise", "/explorer/ceee7.png"],
+  ["Indienne", "indienne", "/explorer/fa324.png"],
+  ["Mexicaine", "mexicaine", "/explorer/c06a3.png"],
+  ["Libanaise", "libanaise", "/home/BackgroundImage.webp"],
+  ["Créole", "créole", "/home/BackgroundImage2.webp"],
+  ["Américaine", "américaine", "/home/BackgroundImage3.webp"],
+  ["Turque", "turque", "/ready/imgImage3-about.png"],
 ] as const;
 export function ExplorerPage() {
   const { user } = useSession();
@@ -20,9 +24,70 @@ export function ExplorerPage() {
   const [expanded, setExpanded] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
   const slider = useRef<HTMLDivElement>(null);
+  const filterRoot = useRef<HTMLDivElement>(null);
+  const filterToggle = useRef<HTMLButtonElement>(null);
+  const [canScrollBack, setCanScrollBack] = useState(false);
+  const [canScrollForward, setCanScrollForward] = useState(true);
+
+  useEffect(() => {
+    const row = slider.current;
+    if (!row) return;
+    const update = () => {
+      setCanScrollBack(row.scrollLeft > 2);
+      setCanScrollForward(
+        row.scrollLeft + row.clientWidth < row.scrollWidth - 2,
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(row);
+    row.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      row.removeEventListener("scroll", update);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    filterRoot.current
+      ?.querySelector<HTMLSelectElement>("select")
+      ?.focus({ preventScroll: true });
+    const dismiss = (event: PointerEvent) => {
+      if (!filterRoot.current?.contains(event.target as Node))
+        setExpanded(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setExpanded(false);
+        filterToggle.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
+
+  function closeFilters() {
+    setExpanded(false);
+    filterToggle.current?.focus();
+  }
   function scrollCuisines(direction: -1 | 1) {
-    slider.current?.scrollBy({
-      left: direction * 376,
+    const row = slider.current;
+    if (!row) return;
+    const card = row.querySelector<HTMLButtonElement>(".pm-cuisine");
+    const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+    const step = (card?.getBoundingClientRect().width || 160) + gap;
+    const visible = Math.max(1, Math.floor((row.clientWidth + gap) / step));
+    const index =
+      direction < 0
+        ? Math.ceil(row.scrollLeft / step - 0.01)
+        : Math.floor(row.scrollLeft / step + 0.01);
+    row.scrollTo({
+      left: Math.max(0, (index + direction * visible) * step),
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
@@ -35,6 +100,7 @@ export function ExplorerPage() {
       if (String(value).trim()) params.set(key, String(value).trim());
     }
     setFilters(params.toString());
+    if (expanded) closeFilters();
   }
   return (
     <div className="app pm-inner-page">
@@ -120,16 +186,24 @@ export function ExplorerPage() {
                 <button
                   type="button"
                   aria-label="Catégories précédentes"
+                  aria-controls="explorer-cuisines"
+                  disabled={!canScrollBack}
                   onClick={() => scrollCuisines(-1)}
                 >
                   <img src="/explorer/a6a76.svg" alt="" />
                 </button>
-                <div ref={slider} className="pm-explorer__cuisines">
+                <div
+                  ref={slider}
+                  id="explorer-cuisines"
+                  className="pm-explorer__cuisines"
+                  role="region"
+                  aria-label="Catégories de cuisine"
+                >
                   {cuisines.map(([label, value, asset], i) => (
                     <button
                       type="button"
                       key={value}
-                      className={`pm-cuisine pm-cuisine--${i}`}
+                      className={`pm-cuisine pm-cuisine--${i}${i >= 6 ? " pm-cuisine--photo" : ""}`}
                       aria-pressed={cuisine === value}
                       onClick={() => {
                         const next = cuisine === value ? "" : value;
@@ -140,7 +214,7 @@ export function ExplorerPage() {
                       }}
                     >
                       <span>
-                        <img src={`/explorer/${asset}.png`} alt="" />
+                        <img src={asset} alt="" />
                       </span>
                       {label}
                     </button>
@@ -149,59 +223,77 @@ export function ExplorerPage() {
                 <button
                   type="button"
                   aria-label="Catégories suivantes"
+                  aria-controls="explorer-cuisines"
+                  disabled={!canScrollForward}
                   onClick={() => scrollCuisines(1)}
                 >
                   <img src="/explorer/b561b.svg" alt="" />
                 </button>
               </div>
             </section>
-            <button
-              className="pm-explorer__filter-toggle"
-              type="button"
-              aria-expanded={expanded}
-              aria-controls="explorer-filters"
-              onClick={() => setExpanded(!expanded)}
-            >
-              <img src="/explorer/0c500.svg" alt="" />
-              Filtres
-            </button>
-            <div
-              id="explorer-filters"
-              className="pm-explorer__filter-panel"
-              hidden={!expanded}
-            >
-              <label>
-                Régime alimentaire
-                <select name="diet" form="explorer-search">
-                  <option value="">Tous</option>
-                  <option value="vegetarian">Végétarien</option>
-                  <option value="vegan">Végétalien</option>
-                </select>
-              </label>
-              <label>
-                Langue
-                <input
-                  name="language"
-                  form="explorer-search"
-                  placeholder="fr, en…"
-                  maxLength={80}
-                />
-              </label>
-              <div className="pm-explorer__filter-actions">
-                <button
-                  className="pm-button"
-                  type="reset"
-                  form="explorer-search"
-                >
-                  Réinitialiser
-                </button>
-                <button
-                  className="pm-button"
-                  type="submit"
-                  form="explorer-search"
-                >
-                  Appliquer
-                </button>
+            <div className="pm-explorer__filter-root" ref={filterRoot}>
+              <button
+                ref={filterToggle}
+                className="pm-explorer__filter-toggle"
+                type="button"
+                aria-expanded={expanded}
+                aria-controls="explorer-filters"
+                aria-haspopup="dialog"
+                onClick={() => setExpanded(!expanded)}
+              >
+                <img src="/explorer/0c500.svg" alt="" />
+                Filtres
+              </button>
+              <div
+                id="explorer-filters"
+                className="pm-explorer__filter-panel"
+                hidden={!expanded}
+                role="dialog"
+                aria-labelledby="explorer-filters-title"
+              >
+                <div className="pm-explorer__filter-heading">
+                  <h3 id="explorer-filters-title">Filtrer les expériences</h3>
+                  <button
+                    type="button"
+                    aria-label="Fermer les filtres"
+                    onClick={closeFilters}
+                  >
+                    ×
+                  </button>
+                </div>
+                <label>
+                  Régime alimentaire
+                  <select name="diet" form="explorer-search">
+                    <option value="">Tous</option>
+                    <option value="vegetarian">Végétarien</option>
+                    <option value="vegan">Végétalien</option>
+                  </select>
+                </label>
+                <label>
+                  Langue
+                  <input
+                    name="language"
+                    form="explorer-search"
+                    placeholder="fr, en…"
+                    maxLength={80}
+                  />
+                </label>
+                <div className="pm-explorer__filter-actions">
+                  <button
+                    className="pm-button"
+                    type="reset"
+                    form="explorer-search"
+                  >
+                    Réinitialiser
+                  </button>
+                  <button
+                    className="pm-button"
+                    type="submit"
+                    form="explorer-search"
+                  >
+                    Appliquer
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -12,6 +12,7 @@ let emptyCatalogue = false;
 let paginatedCatalogue = false;
 let explorerDate;
 let explorerExtraFilters;
+let explorerCuisine;
 let isHost = false, table = {}, published = null;
 let hostApplication = null, stripeOnboardingRequests = 0;
 let mealDraft = null;
@@ -108,6 +109,7 @@ const backend = createServer(async (req, res) => {
   if (route === '/me/contexts') { published = { slotId, title: body.title, startsAt: body.slots[0].startsAt, capacity: body.slots[0].capacity, confirmedPlaces: 0, pendingRequests: 0 }; return send({ id: contextId }, 201); }
   if (route === '/explorer') {
     explorerDate = url.searchParams.get('date');
+    explorerCuisine = url.searchParams.get('cuisine');
     explorerExtraFilters = { diet: url.searchParams.get('diet'), language: url.searchParams.get('language') };
     if (paginatedCatalogue) {
       const firstPage = url.searchParams.get('offset') === '0';
@@ -333,12 +335,29 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelector(".pm-explorer__date-placeholder").textContent.trim()'), 'jj/mm/aaaa');
   for (const width of [1440, 390]) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    assert.equal(await ev('(() => { const row = document.querySelector(".pm-explorer__cuisines"); return row.scrollWidth > row.clientWidth; })()'), width === 390);
+    assert.equal(await ev('document.querySelectorAll(".pm-cuisine").length'),10,'ten cuisine categories');
+    assert.equal(await ev('(() => { const row = document.querySelector(".pm-explorer__cuisines"); return row.scrollWidth > row.clientWidth; })()'), true,'carousel has more categories at ' + width);
+    await ev('document.querySelector(".pm-explorer__cuisines").scrollTo({left:0,behavior:"instant"})');
+    await until('document.querySelector(\'[aria-label="Catégories précédentes"]\').disabled');
+    await ev('document.querySelector(\'[aria-label="Catégories suivantes"]\').click()');
+    await until('document.querySelector(".pm-explorer__cuisines").scrollLeft > 100');
+    await until('!document.querySelector(\'[aria-label="Catégories précédentes"]\').disabled');
+    await wait(600);
+    await ev('document.querySelector(\'[aria-label="Catégories précédentes"]\').click()');
+    await wait(600);
+    await until('document.querySelector(".pm-explorer__cuisines").scrollLeft <= 1');
   }
   await ev('document.querySelector(\'[aria-label="Catégories suivantes"]\').click()');
   await until('document.querySelector(".pm-explorer__cuisines").scrollLeft > 100');
   await ev('document.querySelector(\'[aria-label="Catégories précédentes"]\').click()');
   await until('document.querySelector(".pm-explorer__cuisines").scrollLeft <= 1');
+  await ev('document.querySelector(".pm-explorer__cuisines").scrollTo({left:10000,behavior:"instant"})');
+  await until('document.querySelector(\'[aria-label="Catégories suivantes"]\').disabled');
+  await ev('document.querySelector(".pm-cuisine:last-child").click()');
+  for(let i=0;i<100 && explorerCuisine!=='turque';i++) await wait(50);
+  assert.equal(explorerCuisine,'turque','new category filters the catalogue');
+  await ev('document.querySelector(".pm-cuisine:last-child").click()');
+  await ev('document.querySelector(".pm-explorer__cuisines").scrollTo({left:0,behavior:"instant"})');
   await ev(`{
     const input = document.querySelector('[name="date"]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '2099-01-02');
@@ -357,13 +376,25 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelector(".pm-explorer__filter-toggle").getAttribute("aria-controls")'), 'explorer-filters');
   for (const width of [1440,390]) {
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+    await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
+    const resultsBefore=await ev('document.querySelector(".pm-explorer__content").getBoundingClientRect().top+scrollY');
+    await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
+    await until('!document.querySelector("#explorer-filters").hidden');
     assert.equal(await ev(`(() => {
       const panel=document.querySelector('#explorer-filters').getBoundingClientRect();
       const toggle=document.querySelector('.pm-explorer__filter-toggle').getBoundingClientRect();
       const content=document.querySelector('.pm-explorer__content').getBoundingClientRect();
-      return panel.top >= toggle.bottom && panel.top-toggle.bottom <= 24 && content.top >= panel.bottom && panel.right <= innerWidth && panel.left >= 0;
-    })()`),true,'filters open below their toggle at ' + width);
+      return panel.top >= toggle.bottom && panel.top-toggle.bottom <= 24 && content.top < panel.bottom && panel.right <= innerWidth && panel.left >= 0 && getComputedStyle(document.querySelector('#explorer-filters')).position==='absolute';
+    })()`),true,'filters overlay the cards below their toggle at ' + width);
+    assert.equal(await ev('document.querySelector(".pm-explorer__content").getBoundingClientRect().top+scrollY'),resultsBefore,'opening filters does not push results at ' + width);
     assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'open filters fit at ' + width);
+    if(process.env.PM_EXPLORER_QA_DIR){
+      fs.mkdirSync(process.env.PM_EXPLORER_QA_DIR,{recursive:true});
+      await ev('document.fonts.ready');
+      await ev('window.scrollTo(0,document.querySelector(".pm-explorer__filter-toggle").getBoundingClientRect().top+scrollY-180)');
+      const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+      fs.writeFileSync(path.join(process.env.PM_EXPLORER_QA_DIR,'filters-'+width+'.png'),Buffer.from(shot.data,'base64'));
+    }
   }
   await ev(`{
     document.querySelector('[name=diet]').value='vegan';
@@ -373,8 +404,20 @@ const backend = createServer(async (req, res) => {
   await until('document.querySelector(".pm-explorer__more") || document.body.textContent.includes("Aucun repas ne correspond")');
   for(let i=0;i<100 && explorerExtraFilters?.diet!=='vegan';i++) await wait(50);
   assert.deepEqual(explorerExtraFilters,{diet:'vegan',language:'fr'},'external filter controls are submitted with the search form');
+  assert.equal(await ev('document.querySelector("#explorer-filters").hidden'),true,'applying filters closes the popup');
   await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
-  assert.equal(await ev('document.querySelector("#explorer-filters").hidden'),true,'filters collapse');
+  await until('document.activeElement?.name === "diet"');
+  await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await until('document.querySelector("#explorer-filters").hidden');
+  assert.equal(await ev('document.activeElement===document.querySelector(".pm-explorer__filter-toggle")'),true,'Escape restores focus to Filters');
+  await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
+  await until('!document.querySelector("#explorer-filters").hidden');
+  await ev('document.querySelector(".pm-explorer__heading").dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}))');
+  await until('document.querySelector("#explorer-filters").hidden');
+  await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
+  await ev('document.querySelector(\'[aria-label="Fermer les filtres"]\').click()');
+  assert.equal(await ev('document.querySelector("#explorer-filters").hidden'),true,'close button dismisses filters');
   await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
   await ev('document.querySelector("[type=reset]").click()');
   await until('document.querySelectorAll(".pm-discovery-cards .pm-table-card").length === 8');
