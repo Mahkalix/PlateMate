@@ -234,6 +234,16 @@ it("meals include unbooked slots, isolate accounts and reveal address only while
     .get("/me/meals?limit=101")
     .set("Authorization", guest.auth)
     .expect(422);
+  const rewritten = await api
+    .get("/me/meals?view=host&offset=0&path=me%2Fmeals")
+    .set("Authorization", host.auth)
+    .expect(200);
+  expect(rewritten.body.sections.past).toHaveLength(1);
+  for (const query of ["view=invalid", "offset=-1", "view=host&view=guest"])
+    await api
+      .get("/me/meals?" + query)
+      .set("Authorization", host.auth)
+      .expect(422);
 });
 it("allergy disclosure requires guest consent, accepted booking and the specific host", async () => {
   const { api, host, guest, other, booking } = await fixture();

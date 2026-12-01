@@ -30,7 +30,6 @@ export function accountRoutes(db: pg.Pool, authenticated: RequestHandler) {
         limit: z.coerce.number().int().min(1).max(100).default(50),
         offset: z.coerce.number().int().min(0).max(100000).default(0),
       })
-      .strict()
       .parse(req.query);
     res.json(
       await repo.meals(
