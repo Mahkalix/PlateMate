@@ -55,7 +55,16 @@ export function ExplorerPage() {
         )}
         {user && (
           <div className="pm-explorer__tools">
-            <form className="pm-explorer__search" onSubmit={search}>
+            <form
+              id="explorer-search"
+              className="pm-explorer__search"
+              onSubmit={search}
+              onReset={() => {
+                setDate("");
+                setCuisine("");
+                setFilters("");
+              }}
+            >
               <label>
                 <span>
                   <img src="/explorer/e14bc.svg" alt="" />
@@ -101,30 +110,6 @@ export function ExplorerPage() {
               <button className="pm-button" type="submit">
                 Rechercher <img src="/explorer/5363d.svg" alt="" />
               </button>
-              <div className="pm-explorer__filter-panel" hidden={!expanded}>
-                <label>
-                  Régime alimentaire
-                  <select name="diet">
-                    <option value="">Tous</option>
-                    <option value="vegetarian">Végétarien</option>
-                    <option value="vegan">Végétalien</option>
-                  </select>
-                </label>
-                <label>
-                  Langue
-                  <input name="language" placeholder="fr, en…" maxLength={80} />
-                </label>
-                <button
-                  type="reset"
-                  onClick={() => {
-                    setDate("");
-                    setCuisine("");
-                    setFilters("");
-                  }}
-                >
-                  Réinitialiser
-                </button>
-              </div>
             </form>
             <section
               className="pm-explorer__categories"
@@ -174,11 +159,51 @@ export function ExplorerPage() {
               className="pm-explorer__filter-toggle"
               type="button"
               aria-expanded={expanded}
+              aria-controls="explorer-filters"
               onClick={() => setExpanded(!expanded)}
             >
               <img src="/explorer/0c500.svg" alt="" />
               Filtres
             </button>
+            <div
+              id="explorer-filters"
+              className="pm-explorer__filter-panel"
+              hidden={!expanded}
+            >
+              <label>
+                Régime alimentaire
+                <select name="diet" form="explorer-search">
+                  <option value="">Tous</option>
+                  <option value="vegetarian">Végétarien</option>
+                  <option value="vegan">Végétalien</option>
+                </select>
+              </label>
+              <label>
+                Langue
+                <input
+                  name="language"
+                  form="explorer-search"
+                  placeholder="fr, en…"
+                  maxLength={80}
+                />
+              </label>
+              <div className="pm-explorer__filter-actions">
+                <button
+                  className="pm-button"
+                  type="reset"
+                  form="explorer-search"
+                >
+                  Réinitialiser
+                </button>
+                <button
+                  className="pm-button"
+                  type="submit"
+                  form="explorer-search"
+                >
+                  Appliquer
+                </button>
+              </div>
+            </div>
           </div>
         )}
         <div className="pm-explorer__content">
