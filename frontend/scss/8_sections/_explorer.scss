@@ -133,13 +133,23 @@
       display: none;
     }
   }
+  &__filter-root {
+    position: relative;
+  }
   &__filter-panel {
-    width: min(100%, 64rem);
-    margin: 1.6rem 0 0 auto;
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 1.6rem);
+    right: 0;
+    width: min(64rem, 100%);
+    max-height: 65vh;
+    overflow-y: auto;
+    margin: 0;
     padding: 2.4rem;
     border-radius: 1.6rem;
     background: white;
-    box-shadow: 0 4px 20px #0000001a;
+    border: 1px solid #00000014;
+    box-shadow: 0 12px 36px #00000029;
 
     &:not([hidden]) {
       display: flex;
@@ -166,6 +176,29 @@
       color: var(--pm-ink);
       font: inherit;
       font-size: 1.6rem;
+    }
+  }
+  &__filter-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.6rem;
+    flex-basis: 100%;
+    h3 {
+      margin: 0;
+      font-size: 2rem;
+    }
+    button {
+      display: grid;
+      place-items: center;
+      flex: 0 0 4rem;
+      height: 4rem;
+      padding: 0;
+      border: 1px solid #93969f;
+      border-radius: 50%;
+      background: transparent;
+      font-size: 2.4rem;
+      cursor: pointer;
     }
   }
   &__filter-actions {
@@ -216,10 +249,16 @@
     width: auto;
     height: auto;
   }
+  &__slider > button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
   &__cuisines {
+    --cuisine-gap: clamp(0.8rem, 1.5vw, 2rem);
     display: grid;
-    grid-template-columns: repeat(6, minmax(11rem, 1fr));
-    gap: clamp(0.8rem, 1.5vw, 2rem);
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 5 * var(--cuisine-gap)) / 6);
+    gap: var(--cuisine-gap);
     min-width: 0;
     flex: 1;
     overflow-x: auto;
@@ -362,8 +401,27 @@
       left: -7.6%;
       top: -7.03%;
     }
+    &--photo > span {
+      border-radius: 50%;
+      aspect-ratio: 1;
+    }
+    &--photo img {
+      width: 100%;
+      height: 100%;
+      left: 0;
+      top: 0;
+      object-fit: cover;
+    }
+  }
+  @media (max-width: 1000px) {
+    &__cuisines {
+      grid-auto-columns: calc((100% - 2 * var(--cuisine-gap)) / 3);
+    }
   }
   @media (max-width: 600px) {
+    &__cuisines {
+      grid-auto-columns: minmax(12rem, 70%);
+    }
     &__search {
       border-radius: 2rem;
       display: grid;
