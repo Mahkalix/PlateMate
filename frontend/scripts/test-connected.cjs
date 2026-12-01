@@ -11,6 +11,7 @@ let profile = null, loggedIn = false, booking = null, shared = false, failure = 
 let emptyCatalogue = false;
 let paginatedCatalogue = false;
 let explorerDate;
+let explorerExtraFilters;
 let isHost = false, table = {}, published = null;
 let hostApplication = null, stripeOnboardingRequests = 0;
 let mealDraft = null;
@@ -107,6 +108,7 @@ const backend = createServer(async (req, res) => {
   if (route === '/me/contexts') { published = { slotId, title: body.title, startsAt: body.slots[0].startsAt, capacity: body.slots[0].capacity, confirmedPlaces: 0, pendingRequests: 0 }; return send({ id: contextId }, 201); }
   if (route === '/explorer') {
     explorerDate = url.searchParams.get('date');
+    explorerExtraFilters = { diet: url.searchParams.get('diet'), language: url.searchParams.get('language') };
     if (paginatedCatalogue) {
       const firstPage = url.searchParams.get('offset') === '0';
       return send({
@@ -351,9 +353,34 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-cuisine").click()');
   await until('document.body.textContent.includes("Aucun repas ne correspond")');
   await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
+  await until('!document.querySelector("#explorer-filters").hidden');
+  assert.equal(await ev('document.querySelector(".pm-explorer__filter-toggle").getAttribute("aria-controls")'), 'explorer-filters');
+  for (const width of [1440,390]) {
+    await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+    assert.equal(await ev(`(() => {
+      const panel=document.querySelector('#explorer-filters').getBoundingClientRect();
+      const toggle=document.querySelector('.pm-explorer__filter-toggle').getBoundingClientRect();
+      const content=document.querySelector('.pm-explorer__content').getBoundingClientRect();
+      return panel.top >= toggle.bottom && panel.top-toggle.bottom <= 24 && content.top >= panel.bottom && panel.right <= innerWidth && panel.left >= 0;
+    })()`),true,'filters open below their toggle at ' + width);
+    assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'open filters fit at ' + width);
+  }
+  await ev(`{
+    document.querySelector('[name=diet]').value='vegan';
+    document.querySelector('[name=language]').value='fr';
+    document.querySelector('#explorer-filters [type=submit]').click();
+  }`);
+  await until('document.querySelector(".pm-explorer__more") || document.body.textContent.includes("Aucun repas ne correspond")');
+  for(let i=0;i<100 && explorerExtraFilters?.diet!=='vegan';i++) await wait(50);
+  assert.deepEqual(explorerExtraFilters,{diet:'vegan',language:'fr'},'external filter controls are submitted with the search form');
+  await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
+  assert.equal(await ev('document.querySelector("#explorer-filters").hidden'),true,'filters collapse');
+  await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
   await ev('document.querySelector("[type=reset]").click()');
   await until('document.querySelectorAll(".pm-discovery-cards .pm-table-card").length === 8');
   assert.equal(await ev('document.querySelector("[name=date]").value'), '');
+  assert.equal(await ev('document.querySelector("[name=diet]").value'), '');
+  assert.equal(await ev('document.querySelector("[name=language]").value'), '');
   emptyCatalogue = false;
   await go('portefeuille/hote');
   await until('document.body.textContent.includes("Préparez votre espace hôte")');
