@@ -25,8 +25,32 @@ export function WalletPage({ host = false }: { host?: boolean }) {
   return (
     <Shell title="Mon portefeuille">
       <h1 className="pm-wallet__title">Mon portefeuille</h1>
-      {host ? <HostSettlements /> : <GuestWallet />}
+      {host ? <HostWalletAccess /> : <GuestWallet />}
     </Shell>
+  );
+}
+
+function HostWalletAccess() {
+  const account = useLoad<{ isHost: boolean }>("/me/account-summary");
+  if (!account.data)
+    return <LoadState error={account.error} retry={account.reload} />;
+  if (account.data.isHost) return <HostSettlements />;
+  return (
+    <section className="pm-wallet__notice">
+      <h2>Préparez votre espace hôte</h2>
+      <p>
+        Présentez votre table pour devenir hôte. Vous pourrez ensuite configurer
+        votre compte Stripe et retrouver ici les revenus de vos repas.
+      </p>
+      <p>
+        <a className="pm-button pm-button--red" href="#/candidature">
+          Commencer ma candidature
+        </a>
+      </p>
+      <a className="pm-history__link" href="#/portefeuille/invite">
+        Voir mon portefeuille invité
+      </a>
+    </section>
   );
 }
 
