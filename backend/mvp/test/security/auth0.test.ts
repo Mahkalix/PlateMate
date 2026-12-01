@@ -51,7 +51,9 @@ it.each([
         "Cookie",
         fault === "tampered-cookie" ? cookie + "tampered" : cookie,
       );
-    const r = await req.expect(401, { error: "invalid_login" });
+    const r = await req.expect(401, {
+      error: fault === "unverified" ? "email_not_verified" : "invalid_login",
+    });
     expect(String(r.headers["set-cookie"])).not.toContain("refresh=");
     expect(
       (await pool.query("SELECT count(*)::int AS n FROM users")).rows[0].n,
@@ -72,13 +74,15 @@ it("US01 / Connexion : le même code ne permet pas d’ouvrir une deuxième sess
   ).toBe(1);
 });
 
-it.each(["denied", "invalid-cookie", "no-cookie"])(
+it.each(["denied", "invalid-cookie", "no-cookie", "unverified"])(
   "browser callback explains %s without exposing tokens or opening a session",
   async (fault) => {
     const api = client();
     const start = await api.get("/auth/login").expect(302);
     const callback = new URL(
-      tenant.approve(start.headers.location),
+      tenant.approve(start.headers.location, undefined, {
+        email_verified: fault !== "unverified",
+      }),
       "http://localhost",
     );
     if (fault === "denied") {
@@ -97,7 +101,7 @@ it.each(["denied", "invalid-cookie", "no-cookie"])(
     }
     const response = await request.expect(303);
     expect(response.headers.location).toBe(
-      "http://localhost:8080/?auth_error=invalid_login#/connexion",
+      `http://localhost:8080/?auth_error=${fault === "unverified" ? "email_not_verified" : "invalid_login"}#/connexion`,
     );
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(String(response.headers["set-cookie"])).not.toContain("refresh=");
