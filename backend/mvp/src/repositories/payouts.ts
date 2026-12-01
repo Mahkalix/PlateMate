@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { randomUUID } from "node:crypto";
 import { testStripe } from "../stripe.js";
 import { AuthError } from "../services/auth.js";
 import { scheduleSettlement } from "../services/settlement-queue.js";
@@ -84,6 +85,10 @@ export class Payouts {
     const client = await this.db.connect();
     try {
       await client.query("BEGIN");
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
+        ["host-payout-" + host],
+      );
       // Serializes user requests with the worker's settlement transitions.
       const rows = (
         await client.query(
@@ -100,10 +105,12 @@ export class Payouts {
         rows,
         balance.available.find((item) => item.currency === "eur")?.amount ?? 0,
       );
+      if (selected.length && cents < 100)
+        throw new AuthError(409, "payout_minimum");
       if (selected.length)
         await client.query(
-          "UPDATE settlements SET payout_requested=true,next_attempt_at=now() WHERE booking_id=ANY($1::uuid[])",
-          [selected],
+          "UPDATE settlements SET payout_requested=true,payout_group_id=$2,next_attempt_at=now() WHERE booking_id=ANY($1::uuid[])",
+          [selected, randomUUID()],
         );
       for (const reference of selected)
         await scheduleSettlement(reference, new Date());

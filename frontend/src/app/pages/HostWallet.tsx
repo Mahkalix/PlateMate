@@ -207,11 +207,17 @@ export function HostSettlements() {
             <button
               className="pm-button pm-button--outline"
               type="button"
-              disabled={busy || !available}
+              disabled={busy || available === undefined || available < 100}
               onClick={transfer}
             >
               {busy ? "Traitement…" : "Transférer vers ma banque"}
             </button>
+            {available !== undefined && available > 0 && available < 100 && (
+              <p>
+                Le minimum de versement est de 1 €. Vos revenus seront regroupés
+                avec les prochains montants disponibles.
+              </p>
+            )}
           </div>
           <div className="pm-wallet__balance pm-wallet__balance--2">
             <span>Déjà versé</span>
