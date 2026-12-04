@@ -19,7 +19,8 @@
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    padding-top: 16rem;
+    min-height: 29.6rem;
+    padding-top: 12rem;
     background: #0f0909;
     text-shadow: 0 1px 8px #000;
   }
@@ -30,27 +31,46 @@
     height: 100%;
     object-fit: cover;
     z-index: -1;
-    opacity: 0.6;
+    opacity: 0.68;
+  }
+  &__menu-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.8rem 1.6rem;
+    margin-bottom: 2.4rem;
+    h2,
+    p {
+      margin: 0;
+    }
+    p {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
   }
   &__menu {
-    display: grid;
-    gap: 2.4rem;
     margin: 2.4rem 0;
-    article {
+    padding: 0;
+    list-style: none;
+    li {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 2.4rem;
-      padding-bottom: 2.4rem;
-      border-bottom: 1px dashed #cbcdd1;
+      padding: 2rem 0;
     }
-    article > img {
+    li + li {
+      border-top: 1px dashed #cbcdd1;
+    }
+    li > img {
       width: 10rem;
       height: 10rem;
       flex-shrink: 0;
       object-fit: cover;
       border-radius: 1.2rem;
+      box-shadow: 0 3px 8px #0f090920;
     }
-    article > div {
+    li > div {
       min-width: 0;
     }
     span {
@@ -76,26 +96,50 @@
     display: flex;
     flex-wrap: wrap;
     gap: 1.2rem;
-    margin-bottom: 3.2rem;
+    margin-bottom: 2.4rem;
     font-size: 1.3rem;
     a {
       color: var(--pm-red);
     }
   }
+  .app &__back {
+    display: inline-grid;
+    place-items: center;
+    width: 4.4rem;
+    height: 4.4rem;
+    margin-bottom: 3.2rem;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    color: var(--pm-red);
+    font-size: 2.4rem;
+    text-decoration: none;
+  }
   &__layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 32rem;
-    gap: 4rem;
+    column-gap: 4.8rem;
     align-items: start;
   }
+  &__intro,
+  &__details {
+    grid-column: 1;
+    min-width: 0;
+  }
+  &__layout > .pm-ticket {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
   &__hero {
-    padding: 4rem 3.2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 3.2rem;
     border-radius: 1.2rem;
     background: var(--pm-teal);
     color: var(--pm-cream);
     h1 {
       margin: 1.2rem 0;
-      font-size: clamp(3.2rem, 4vw, 5.6rem);
+      font-size: clamp(2.2rem, 2.5vw, 3.6rem);
       line-height: 1.1;
       text-transform: uppercase;
       overflow-wrap: anywhere;
@@ -103,6 +147,21 @@
     p {
       margin: 0;
     }
+  }
+  &__host-name {
+    display: inline-block;
+    padding: 0.2rem 0.8rem;
+    border-radius: 0.4rem;
+    background: var(--pm-red);
+    color: white;
+    font-weight: 700;
+  }
+  &__hero &__hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    margin-top: 0.8rem;
+    font-size: 1.3rem;
   }
   &__verified {
     display: inline-flex;
@@ -117,6 +176,7 @@
   }
   &__section {
     padding: 3.2rem 0;
+    scroll-margin-top: calc(var(--nav-height, 0px) + 1.6rem);
     border-bottom: 1px dashed #cbcdd1;
     h2 {
       margin: 0 0 2.4rem;
@@ -148,6 +208,9 @@
     }
     dd {
       margin: 0.8rem 0 0;
+    }
+    & + & {
+      margin-top: 2.4rem;
     }
     p {
       font-size: 1.4rem;
@@ -222,7 +285,7 @@
 }
 .pm-ticket {
   position: sticky;
-  top: 2rem;
+  top: calc(var(--nav-height, 0px) + 2rem);
   padding: 3rem 2.4rem 2.6rem;
   background: white;
   box-shadow: 0 10px 15px #0f09091f;
@@ -258,10 +321,12 @@
   }
   &__dates {
     label {
-      display: flex;
-      align-items: flex-start;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
       gap: 0.8rem;
       font-size: 1.2rem;
+      cursor: pointer;
     }
     input {
       accent-color: var(--pm-red);
@@ -272,17 +337,66 @@
       font-size: 1.2rem;
     }
     small {
-      display: block;
-      margin-top: 0.4rem;
-      color: #6d717f;
+      color: var(--pm-ink);
+      white-space: nowrap;
+    }
+    .pm-ticket__last-place {
+      color: var(--pm-red);
+      font-weight: 700;
     }
   }
-  input[type="number"] {
-    width: 7rem;
-    padding: 0.6rem;
-    margin-left: 1.6rem;
-    border: 1px solid #cbcdd1;
-    font: inherit;
+  &__guests,
+  &__subtotal {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    font-size: 1.3rem;
+  }
+  &__quantity {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    button {
+      width: 3.6rem;
+      height: 3.6rem;
+      border: 0;
+      border-radius: 0.3rem;
+      background: var(--pm-yellow);
+      color: var(--pm-ink);
+      font: inherit;
+      cursor: pointer;
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+    input {
+      width: 4.5rem;
+      min-height: 3.6rem;
+      border: 1px solid #cbcdd1;
+      font: inherit;
+      text-align: center;
+    }
+  }
+  &__subtotal {
+    padding-top: 1.2rem;
+    border-top: 1px dashed #cbcdd1;
+  }
+  &__barcode {
+    display: block;
+    width: 12rem;
+    height: 3.2rem;
+    margin: 1.6rem auto;
+    background: repeating-linear-gradient(
+      90deg,
+      currentColor 0 1px,
+      transparent 1px 3px,
+      currentColor 3px 6px,
+      transparent 6px 8px,
+      currentColor 8px 10px,
+      transparent 10px 11px
+    );
   }
   &__total {
     display: flex;
@@ -697,16 +811,38 @@
   .pm-wallet__balances {
     grid-template-columns: 1fr;
   }
+  .pm-experience {
+    padding: 2.4rem 2.4rem 4rem;
+  }
   .pm-experience__layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2.4rem;
+    > .pm-ticket {
+      position: static;
+      grid-column: 1;
+      grid-row: auto;
+    }
+  }
+  .app .pm-experience__back {
+    margin-bottom: 1.6rem;
+  }
+  .pm-experience__hero {
+    padding: 2rem;
+  }
+  .pm-experience__menu-heading {
+    flex-direction: column;
+  }
+  .pm-experience__menu li {
+    align-items: flex-start;
+    gap: 1.6rem;
+    > img {
+      width: 7.2rem;
+      height: 7.2rem;
+    }
   }
   .pm-experience__reviews,
   .pm-experience__facts {
     grid-template-columns: 1fr;
-  }
-  .pm-ticket {
-    position: static;
-    grid-row: 1;
   }
   .pm-messages {
     grid-template-columns: 1fr;

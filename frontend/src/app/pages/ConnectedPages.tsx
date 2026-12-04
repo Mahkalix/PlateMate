@@ -565,13 +565,22 @@ export function Experience({
           <span>/</span>
           <a href="#/explorer">Explorer</a>
           <span>/</span>
-          <span>{state.data?.contextTitle || "Expérience"}</span>
+          <span aria-current="page">
+            {state.data?.contextTitle || "Expérience"}
+          </span>
         </nav>
+        <a
+          className="pm-experience__back"
+          href="#/explorer"
+          aria-label="Retour à Explorer"
+        >
+          <span aria-hidden="true">←</span>
+        </a>
         {!state.data ? (
           <LoadState error={state.error} retry={state.reload} />
         ) : (
           <div className="pm-experience__layout">
-            <div>
+            <div className="pm-experience__intro">
               <header className="pm-experience__hero">
                 {state.data.coverImage && (
                   <img
@@ -580,34 +589,56 @@ export function Experience({
                     alt=""
                   />
                 )}
-                <p>
-                  {state.data.kind} · {state.data.city}
-                </p>
                 <h1>{state.data.contextTitle}</h1>
                 <p>
-                  Chez {state.data.firstName}
+                  <span className="pm-experience__host-name">
+                    {state.data.firstName}
+                  </span>
                   {state.data.isVerified && (
                     <span className="pm-experience__verified">
                       <img src="/account/447fc.svg" alt="" /> Hôte vérifié
                     </span>
                   )}
                 </p>
+                <p className="pm-experience__hero-meta">
+                  {state.data.averageRating != null && (
+                    <span>
+                      ★{" "}
+                      {state.data.averageRating.toLocaleString("fr-FR", {
+                        maximumFractionDigits: 1,
+                      })}{" "}
+                      · {state.data.reviewCount ?? 0} avis
+                    </span>
+                  )}
+                  <span>
+                    {[state.data.neighborhood, state.data.city]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                  {state.data.guestsWelcomed != null && (
+                    <span>{state.data.guestsWelcomed} convives accueillis</span>
+                  )}
+                </p>
               </header>
               <section className="pm-experience__section">
-                <h2>{state.data.menu?.length ? "Le menu" : "Le repas"}</h2>
+                <div className="pm-experience__menu-heading">
+                  <h2>{state.data.menu?.length ? "Le menu" : "Le repas"}</h2>
+                  {state.data.contributionCents != null && (
+                    <p>
+                      {euros.format(state.data.contributionCents / 100)} par
+                      personne
+                    </p>
+                  )}
+                </div>
                 {state.data.mealDescription && (
                   <p>{state.data.mealDescription}</p>
                 )}
                 {!!state.data.menu?.length && (
-                  <div className="pm-experience__menu">
+                  <ul className="pm-experience__menu">
                     {state.data.menu.map((dish, index) => (
-                      <article key={index}>
+                      <li key={index}>
                         {dish.photo && (
-                          <img
-                            src={dish.photo}
-                            alt={dish.title}
-                            loading="lazy"
-                          />
+                          <img src={dish.photo} alt="" loading="lazy" />
                         )}
                         <div>
                           <span>{courseLabels[dish.course]}</span>
@@ -619,10 +650,39 @@ export function Experience({
                             </p>
                           )}
                         </div>
-                      </article>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
+                {!!state.data.menu?.length && (
+                  <p className="pm-experience__menu-note">
+                    Des questions sur les allergènes ?{" "}
+                    <button
+                      type="button"
+                      className="pm-history__link"
+                      onClick={() =>
+                        document.getElementById("conditions-repas")?.focus()
+                      }
+                    >
+                      Consultez les informations avant de réserver.
+                    </button>
+                  </p>
+                )}
+              </section>
+            </div>
+            <BookingTicket key={contextId} card={state.data} />
+            <div className="pm-experience__details">
+              <ExperienceReviews
+                hostId={hostId}
+                rating={state.data.averageRating}
+                count={state.data.reviewCount}
+              />
+              <section
+                className="pm-experience__section"
+                id="conditions-repas"
+                tabIndex={-1}
+              >
+                <h2>À savoir avant de venir</h2>
                 <dl className="pm-experience__facts">
                   <div>
                     <dt>Cuisine</dt>
@@ -645,14 +705,6 @@ export function Experience({
                     </div>
                   )}
                 </dl>
-              </section>
-              <ExperienceReviews
-                hostId={hostId}
-                rating={state.data.averageRating}
-                count={state.data.reviewCount}
-              />
-              <section className="pm-experience__section">
-                <h2>À savoir avant de venir</h2>
                 <div className="pm-experience__facts">
                   <div>
                     <h3>Lieu du repas</h3>
@@ -714,7 +766,6 @@ export function Experience({
                 </a>
               </section>
             </div>
-            <BookingTicket key={contextId} card={state.data} />
           </div>
         )}
       </main>
@@ -723,16 +774,19 @@ export function Experience({
   );
 }
 
+const euros = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR",
+});
+
 function BookingTicket({ card }: { card: Card }) {
   const available =
     card.slots?.filter((slot) => slot.remainingPlaces > 0) || [];
   const [selectedId, setSelectedId] = useState(available[0]?.id || "");
   const [partySize, setPartySize] = useState(1);
   const selected = available.find((slot) => slot.id === selectedId);
-  const total = (
-    ((card.contributionCents || 0) * partySize) /
-    100
-  ).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  const price = (card.contributionCents ?? 0) / 100;
+  const total = euros.format(price * partySize);
   return (
     <aside className="pm-ticket">
       <h2>PlateMate</h2>
@@ -771,34 +825,65 @@ function BookingTicket({ card }: { card: Card }) {
                     setPartySize(1);
                   }}
                 />
-                <span>
-                  {date(slot.startsAt)}
-                  <small>{slot.remainingPlaces} places disponibles</small>
-                </span>
+                <span>{date(slot.startsAt)}</span>
+                <small
+                  className={
+                    slot.remainingPlaces === 1
+                      ? "pm-ticket__last-place"
+                      : undefined
+                  }
+                >
+                  {slot.remainingPlaces}{" "}
+                  {slot.remainingPlaces === 1 ? "place" : "places"}
+                </small>
               </label>
             ))}
           </fieldset>
-          <label>
-            Invités
-            <input
-              name="partySize"
-              type="number"
-              min={1}
-              max={selected.remainingPlaces}
-              value={partySize}
-              required
-              onChange={(event) => setPartySize(Number(event.target.value))}
-            />
-          </label>
+          <div className="pm-ticket__guests">
+            <label htmlFor="reservation-guests">Invités</label>
+            <div className="pm-ticket__quantity">
+              <button
+                type="button"
+                aria-label="Retirer un invité"
+                disabled={partySize <= 1}
+                onClick={() => setPartySize(partySize - 1)}
+              >
+                −
+              </button>
+              <input
+                id="reservation-guests"
+                name="partySize"
+                type="number"
+                min={1}
+                max={selected.remainingPlaces}
+                value={partySize || ""}
+                required
+                onChange={(event) => setPartySize(Number(event.target.value))}
+              />
+              <button
+                type="button"
+                aria-label="Ajouter un invité"
+                disabled={partySize >= selected.remainingPlaces}
+                onClick={() => setPartySize(Math.max(1, partySize + 1))}
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <div className="pm-ticket__subtotal">
+            <span>{partySize} × Menu</span>
+            <span>{euros.format(price * partySize)}</span>
+          </div>
           <div className="pm-ticket__total">
             <span>Total</span>
-            <strong>{total}</strong>
+            <strong aria-live="polite">{total}</strong>
           </div>
           <p className="pm-ticket__help">
             La réservation est soumise à la confirmation de l’hôte.
           </p>
         </ActionForm>
       )}
+      <span className="pm-ticket__barcode" aria-hidden="true" />
       <a className="pm-history__link" href="#/mes-repas/invite">
         Voir mes demandes
       </a>

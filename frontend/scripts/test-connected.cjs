@@ -122,7 +122,13 @@ const backend = createServer(async (req, res) => {
     }
     return send({ items: profile && !emptyCatalogue ? [card] : [], total: profile && !emptyCatalogue ? 1 : 0, nextOffset: null });
   }
-  if (route === `/profiles/${hostId}/contexts/${contextId}`) return send(card);
+  if (route === `/profiles/${hostId}/contexts/${contextId}`) return send({
+    ...card,
+    contributionCents: 2000,
+    coverImage: '/ready/05e3a.png',
+    menu: [{ course: 'main', title: 'Ravioles', description: 'Ravioles au fromage', allergens: ['lait'], photo: null }],
+    slots: [...card.slots, { id: 'alternate-slot', startsAt: new Date(Date.now() + 172800000).toISOString(), remainingPlaces: 1 }],
+  });
   if (route === '/bookings' && req.method === 'POST') { assert.equal(body.slotId, slotId); booking = { id: bookingId, slotId, contextId, hostId, hostFirstName: 'Camille', hostLastInitial: 'D',hostRating:4.8,hostMealsHosted:3,hostPublicInterests:['randonnée'], status: 'pending', partySize: body.partySize,amountCents:500,paymentIntentStatus:'none', title: card.contextTitle, contextTitle: card.contextTitle, counterpartName: 'Camille', startsAt }; return send(booking, 201); }
   if(route === `/bookings/${bookingId}/payment-intent`) { guestPaymentRequests++;booking.paymentIntentStatus='paid';return send({paymentIntentStatus:'paid'}); }
   if (route === `/bookings/${bookingId}/status`) { booking.status = body.status;if(body.status==='cancelled') { booking.cancelledBy='guest';if(booking.paymentIntentStatus==='paid') {booking.paymentIntentStatus='refunded';booking.refundedCents=booking.amountCents;} } return send(booking); }
@@ -751,9 +757,25 @@ const backend = createServer(async (req, res) => {
   await ev(`document.querySelector('a[href^="#/experience/"]').click()`);
   await until('!!document.querySelector("[name=partySize]")');
   assert.equal(await ev('!!document.querySelector(".pm-ticket")'), true);
+  assert.match(await ev('document.querySelector(".pm-experience__menu").textContent'), /Ravioles.*Allergènes : lait/);
+  await ev('document.querySelector(".pm-experience__menu-note button").click()');
+  assert.equal(await ev('document.activeElement.id'), 'conditions-repas');
+  await ev(`document.querySelector('[aria-label="Ajouter un invité"]').click()`);
+  assert.equal(await ev('document.querySelector("[name=partySize]").value'), '2');
+  assert.match(await ev('document.querySelector(".pm-ticket__total strong").textContent'), /40/);
+  await ev('document.querySelectorAll(".pm-ticket__dates input")[1].click()');
+  assert.equal(await ev('document.querySelector("[name=partySize]").value'), '1');
+  assert.equal(await ev(`document.querySelector('[aria-label="Ajouter un invité"]').disabled`), true);
+  await ev('document.querySelector(".pm-ticket__dates input").focus()');
+  await ev('document.querySelector(".pm-ticket__dates input").click()');
+  await ev('window.scrollTo(0, 0)');
   for (const width of [1440, 390]) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
     assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, 'experience at ' + width);
+    if (width === 390) {
+      assert.equal(await ev(`document.querySelector('.pm-experience__intro').getBoundingClientRect().bottom <= document.querySelector('.pm-ticket').getBoundingClientRect().top &&
+        document.querySelector('.pm-ticket').getBoundingClientRect().bottom <= document.querySelector('.pm-experience__details').getBoundingClientRect().top`), true);
+    }
     if (process.env.PM_QA_DIR) {
       const shot = await cmd('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
       fs.writeFileSync(path.join(process.env.PM_QA_DIR, 'experience-' + width + '.png'), Buffer.from(shot.data, 'base64'));
