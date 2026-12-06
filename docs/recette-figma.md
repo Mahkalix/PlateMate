@@ -1,5 +1,27 @@
 # Recette Figma de PlateMate
 
+## Couverture des cadres prêts pour le développement
+
+Les noms ci-dessous désignent les captures de recette locale, généralement disponibles en versions `-1440.png` et `-390.png`. Elles utilisent des données de test. L'existence d'une capture ne certifie pas la conformité visuelle de tous les éléments.
+
+| Cadres desktop Ready for dev | Captures ou comportement vérifié |
+| --- | --- |
+| À propos `516:2247` | `a-propos` |
+| Explorer `371:725` | `explorer-public-live`, avec `explorer-connected-live` pour la variante connectée |
+| Devenir hôte `448:984` | `devenir-hote`, lecture et FAQ testées en navigateur |
+| Menu `460:371` | `experience`, ordre du ticket vérifié après le menu sur mobile |
+| Candidature `722:1467`, `722:1620`, `722:1713`, `722:1782` | `host-application-1` à `host-application-4` |
+| Confirmation du profil `995:7471` | `profile-confirmation` |
+| Connexion `516:2813` | `login-error` pour le retour en erreur. La saisie se déroule dans Auth0 Universal Login |
+| Création de repas `986:6967` | `creation-empty`, `creation` et cinq captures mobile à 393 px |
+| Création du profil `516:2871`, `516:2976`, `516:3108` | `profile-step-1` à `profile-step-3` |
+| Portefeuille hôte `745:5032` | `portefeuille-hote`, disposition des soldes et historique vérifiés |
+| Profil hôte et invité `769:5506`, `778:2253` | `mon-profil-hote`, `mon-profil-invite` |
+| Mes repas invité et hôte `793:2402`, `815:2783` | `meals-guest-accepted`, `meals-host-populated` |
+| Mes repas vides `942:5355`, `942:5537` | `meals-empty-guest`, `meals-empty-host` |
+
+La suite navigateur vérifie plusieurs états vides et erreurs simulées. Il manque un relevé systématique des états de chargement, erreur et confirmation pour chaque parcours concerné. Le verdict de fidélité visuelle reste ouvert pour les cadres partiellement comparés et les éléments dépendant des données.
+
 ## Création de repas
 
 Le cadre [Création de repas vide](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=986-6967) mesure 3211 px de haut à 1440 px de large. La page connectée de test mesurait 3376 px. L'alignement des espacements entre sections (16 px) et sous le formulaire (40 px) ramène la page à 3324 px. La suite navigateur passe avec l'API simulée à 1440 et 390 px.
