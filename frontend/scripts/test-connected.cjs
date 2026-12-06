@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const origin = 'http://127.0.0.1:4197';
 let profile = null, loggedIn = false, booking = null, shared = false, failure = false;
+let bookingRejectionGate;
 let emptyCatalogue = false;
 let paginatedCatalogue = false;
 let explorerDate;
@@ -123,7 +124,15 @@ const backend = createServer(async (req, res) => {
     return send({ items: profile && !emptyCatalogue ? [card] : [], total: profile && !emptyCatalogue ? 1 : 0, nextOffset: null });
   }
   if (route === `/profiles/${hostId}/contexts/${contextId}`) return send(card);
-  if (route === '/bookings' && req.method === 'POST') { assert.equal(body.slotId, slotId); booking = { id: bookingId, slotId, contextId, hostId, hostFirstName: 'Camille', hostLastInitial: 'D',hostRating:4.8,hostMealsHosted:3,hostPublicInterests:['randonnée'], status: 'pending', partySize: body.partySize,amountCents:500,paymentIntentStatus:'none', title: card.contextTitle, contextTitle: card.contextTitle, counterpartName: 'Camille', startsAt }; return send(booking, 201); }
+  if (route === '/bookings' && req.method === 'POST') {
+    if (bookingRejectionGate) {
+      await bookingRejectionGate;
+      return send({error:'temporarily_unavailable'}, 503);
+    }
+    assert.equal(body.slotId, slotId);
+    booking = { id: bookingId, slotId, contextId, hostId, hostFirstName: 'Camille', hostLastInitial: 'D',hostRating:4.8,hostMealsHosted:3,hostPublicInterests:['randonnée'], status: 'pending', partySize: body.partySize,amountCents:500,paymentIntentStatus:'none', title: card.contextTitle, contextTitle: card.contextTitle, counterpartName: 'Camille', startsAt };
+    return send(booking, 201);
+  }
   if(route === `/bookings/${bookingId}/payment-intent`) { guestPaymentRequests++;booking.paymentIntentStatus='paid';return send({paymentIntentStatus:'paid'}); }
   if (route === `/bookings/${bookingId}/status`) { booking.status = body.status;if(body.status==='cancelled') { booking.cancelledBy='guest';if(booking.paymentIntentStatus==='paid') {booking.paymentIntentStatus='refunded';booking.refundedCents=booking.amountCents;} } return send(booking); }
   if (route === `/bookings/${bookingId}/allergy-consent`) { if (req.method === 'PUT') shared = body.consent; return send({ consent: shared ? { allergies: [] } : null }); }
@@ -844,8 +853,21 @@ const backend = createServer(async (req, res) => {
       fs.writeFileSync(path.join(process.env.PM_QA_DIR, 'experience-' + width + '.png'), Buffer.from(shot.data, 'base64'));
     }
   }
-  await ev('document.querySelector("form").requestSubmit()');
-  await until('document.body.textContent.includes("Demande envoyée")');
+  let releaseBookingRejection;
+  bookingRejectionGate = new Promise(resolve => { releaseBookingRejection = resolve; });
+  try {
+    await ev('document.querySelector(".pm-ticket form").requestSubmit()');
+    await until('document.querySelector(".pm-ticket button[type=submit]")?.textContent.includes("Envoi")');
+    assert.equal(await ev('document.querySelector(".pm-ticket button[type=submit]").matches(":disabled")'), true);
+  } finally {
+    releaseBookingRejection();
+    bookingRejectionGate = null;
+  }
+  await until('!!document.querySelector(".pm-ticket [role=alert]")');
+  assert.equal(booking, null, 'a rejected booking creates no reservation');
+  assert.equal(await ev('document.querySelector(".pm-ticket input[name=slot]:checked").value'), slotId);
+  await ev('document.querySelector(".pm-ticket form").requestSubmit()');
+  await until('document.querySelector(".pm-ticket [role=status]")?.textContent.includes("Demande envoyée")');
   assert.equal(booking.partySize, 1);
   await go('mes-repas/invite'); await until('!!document.querySelector("[name=share]")');
   assert.equal(await ev('document.querySelector(".pm-history__confirmed").textContent.trim()'), 'En attente');
