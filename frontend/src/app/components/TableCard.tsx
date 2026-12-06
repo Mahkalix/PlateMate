@@ -6,6 +6,7 @@ type TableCardProps = {
   photoUrl?: string | null;
   interests?: string[];
   variant?: "filled" | "outline";
+  mobileDetails?: string;
 } & (
   | { href: string; onSelect?: never; preview?: never }
   | { href?: never; onSelect: () => void; preview?: never }
@@ -23,8 +24,9 @@ export function TableCard({
   photoUrl,
   interests = ["Musique", "Jiu Jitsu", "Films"],
   preview,
+  mobileDetails,
 }: TableCardProps) {
-  const content = (
+  const poster = (
     <>
       <span className="pm-table-card__frame">
         {photoUrl || photo ? (
@@ -74,8 +76,24 @@ export function TableCard({
       </span>
     </>
   );
+  const content = mobileDetails ? (
+    <>
+      <span className="pm-table-card__poster">{poster}</span>
+      <span className="pm-table-card__mobile-details">
+        <span>Mes intérêts :</span>
+        <span className="pm-table-card__tags">
+          {interests.slice(0, 3).map((interest) => (
+            <span key={interest}>{interest}</span>
+          ))}
+        </span>
+        <span className="pm-button pm-button--outline">{mobileDetails}</span>
+      </span>
+    </>
+  ) : (
+    poster
+  );
   const label = title + " avec " + host;
-  const className = `pm-table-card pm-table-card--${variant}${!photoUrl && !photo ? " pm-table-card--empty" : ""}`;
+  const className = `pm-table-card pm-table-card--${variant}${!photoUrl && !photo ? " pm-table-card--empty" : ""}${mobileDetails ? " pm-table-card--mobile-row" : ""}`;
   if (preview)
     return (
       <article className={className} aria-label={`Aperçu : ${label}`}>

@@ -329,6 +329,12 @@
   .pm-suggestions {
     margin: 0;
   }
+  .pm-table-card__poster {
+    display: contents;
+  }
+  .pm-table-card__mobile-details {
+    display: none;
+  }
   .pm-discovery-cards {
     gap: 3.2rem 3.6rem;
   }
@@ -419,14 +425,31 @@
     }
   }
   @media (max-width: 600px) {
+    --explorer-gutter: 1.6rem;
     &__cuisines {
       grid-auto-columns: minmax(12rem, 70%);
     }
     &__search {
       border-radius: 2rem;
       display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       label {
+        min-width: 0;
         padding-left: 0.8rem;
+      }
+      label:first-child,
+      .pm-button {
+        grid-column: 1 / -1;
+      }
+      .pm-button {
+        min-height: 4.8rem;
+        justify-content: center;
+      }
+    }
+    &__heading {
+      padding: 2.4rem var(--explorer-gutter);
+      h1 {
+        font-size: 3.6rem;
       }
     }
     &__slider > button {
@@ -498,6 +521,43 @@
     &__cards {
       grid-template-columns: minmax(0, 29.6rem);
       justify-content: center;
+    }
+    .pm-suggestions__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pm-suggestions__grid .pm-table-card--mobile-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.2rem;
+      aspect-ratio: auto;
+      background: transparent;
+      color: var(--pm-ink);
+      &::after,
+      .pm-table-card__frame .pm-table-card__interests,
+      .pm-table-card__arrow {
+        display: none;
+      }
+    }
+    .pm-table-card__poster {
+      display: block;
+      position: relative;
+      container-type: inline-size;
+      aspect-ratio: 182.5 / 219;
+      background: var(--pm-teal);
+    }
+    .pm-table-card__mobile-details {
+      display: grid;
+      align-content: start;
+      gap: 1.2rem;
+      container-type: inline-size;
+      .pm-table-card__tags {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+      }
+      .pm-button {
+        justify-self: start;
+        text-align: center;
+      }
     }
   }
 }

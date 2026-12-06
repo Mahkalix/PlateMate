@@ -203,6 +203,13 @@ export function ExperienceCards({
                 photoUrl={card.coverImage}
                 interests={card.publicInterests || []}
                 variant="outline"
+                mobileDetails={
+                  featured
+                    ? undefined
+                    : user
+                      ? "Voir l’expérience"
+                      : "Se connecter"
+                }
                 href={
                   user
                     ? `#/experience/${card.hostId}/${card.contextId}`

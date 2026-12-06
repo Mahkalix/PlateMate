@@ -89,6 +89,7 @@ function MealEditor({
   const [saved, setSaved] = useState("");
   const [consent, setConsent] = useState(false);
   const [published, setPublished] = useState(false);
+  const [step, setStep] = useState(1);
   useEffect(() => {
     if (!draftId && attempt === 0) return;
     let active = true;
@@ -250,10 +251,50 @@ function MealEditor({
       setBusy(false);
     }
   }
+  function showStep(
+    form: HTMLFormElement,
+    next: number,
+    invalid?: HTMLElement,
+  ) {
+    setStep(next);
+    requestAnimationFrame(() => {
+      if (
+        invalid instanceof HTMLInputElement ||
+        invalid instanceof HTMLSelectElement ||
+        invalid instanceof HTMLTextAreaElement
+      ) {
+        invalid.focus();
+        invalid.reportValidity();
+      } else {
+        form.querySelector<HTMLElement>(".pm-create__step-count")?.focus();
+      }
+    });
+  }
+  function advance(form: HTMLFormElement) {
+    const invalid = form.querySelector<HTMLElement>(
+      `.pm-create__section:nth-child(${step}) :is(input, select, textarea):invalid`,
+    );
+    showStep(form, invalid ? step : step + 1, invalid ?? undefined);
+  }
   function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
+    if (step < 5 && window.matchMedia("(max-width: 600px)").matches) {
+      advance(form);
+      return;
+    }
+    const invalid = form.querySelector<HTMLElement>(
+      ":is(input, select, textarea):invalid",
+    );
+    if (invalid) {
+      const sections = Array.from(form.querySelectorAll(".pm-create__section"));
+      const section = invalid.closest(".pm-create__section");
+      showStep(form, section ? sections.indexOf(section) + 1 : 5, invalid);
+      return;
+    }
     if (!draft.details.menu.length) {
       setError("Ajoutez au moins un plat à votre menu.");
+      showStep(form, 3);
       return;
     }
     if (consent) void save(true);
@@ -306,7 +347,15 @@ function MealEditor({
             </a>
           </section>
         ) : (
-          <form className="pm-create__layout" onSubmit={publish}>
+          <form
+            className="pm-create__layout"
+            data-step={step}
+            onSubmit={publish}
+            noValidate
+          >
+            <p className="pm-create__step-count" tabIndex={-1}>
+              Étape {step} sur 5
+            </p>
             <fieldset
               className="pm-create__fields"
               disabled={busy || pendingPublication !== null}
@@ -773,16 +822,55 @@ function MealEditor({
                   />
                 </label>
               </section>
+              <div className="pm-create__step-nav">
+                {step > 1 && (
+                  <button
+                    className="pm-button pm-button--outline"
+                    type="button"
+                    onClick={(event) => {
+                      if (event.currentTarget.form)
+                        showStep(event.currentTarget.form, step - 1);
+                    }}
+                  >
+                    Précédent
+                  </button>
+                )}
+                {step < 5 && (
+                  <button
+                    className="pm-button pm-button--yellow"
+                    type="button"
+                    onClick={(event) => {
+                      if (event.currentTarget.form)
+                        advance(event.currentTarget.form);
+                    }}
+                  >
+                    Continuer
+                  </button>
+                )}
+              </div>
             </fieldset>
             <aside className="pm-create__preview">
-              <TableCard
-                preview
-                host={session.profile?.firstName || "Vous"}
-                title={draft.title || "Titre du repas"}
-                photoUrl={draft.details.cover}
-                interests={session.profile?.publicInterests || []}
-                variant="outline"
-              />
+              <div className="pm-create__preview-card">
+                <p>Aperçu du repas</p>
+                <TableCard
+                  preview
+                  host={session.profile?.firstName || "Vous"}
+                  title={draft.title || "Titre du repas"}
+                  photoUrl={draft.details.cover}
+                  interests={session.profile?.publicInterests || []}
+                  variant="outline"
+                />
+                <div className="pm-create__preview-interests">
+                  <strong>Mes intérêts :</strong>
+                  <span className="pm-table-card__tags">
+                    {(session.profile?.publicInterests || [])
+                      .slice(0, 3)
+                      .map((interest) => (
+                        <span key={interest}>{interest}</span>
+                      ))}
+                  </span>
+                </div>
+              </div>
               <div className="pm-create__policy">
                 <h2>Publier mon repas</h2>
                 <p>
@@ -819,7 +907,6 @@ function MealEditor({
                 Enregistrer le brouillon
               </button>
               {saved && <p role="status">{saved}</p>}
-              {error && <p role="alert">{error}</p>}
               {(revision > 0 || saveAttempted) && (
                 <button
                   className="pm-history__link"
@@ -831,6 +918,11 @@ function MealEditor({
                 </button>
               )}
             </aside>
+            {error && (
+              <p className="pm-create__error" role="alert">
+                {error}
+              </p>
+            )}
           </form>
         )}
       </main>
