@@ -85,8 +85,18 @@
   &__layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 32rem;
-    gap: 4rem;
+    column-gap: 4rem;
     align-items: start;
+    > .pm-experience__details {
+      display: contents;
+      > :not(.pm-ticket) {
+        grid-column: 1;
+      }
+      > .pm-ticket {
+        grid-column: 2;
+        grid-row: 1 / span 5;
+      }
+    }
   }
   &__hero {
     padding: 4rem 3.2rem;
@@ -684,7 +694,7 @@
 @media (max-width: 1000px) {
   .pm-experience__layout {
     grid-template-columns: minmax(0, 1fr) 30rem;
-    gap: 2.4rem;
+    column-gap: 2.4rem;
   }
   .pm-messages {
     grid-template-columns: 28rem minmax(0, 1fr);
@@ -699,6 +709,11 @@
   }
   .pm-experience__layout {
     grid-template-columns: 1fr;
+    > .pm-experience__details > .pm-ticket {
+      grid-column: 1;
+      grid-row: auto;
+      margin-block: 3.2rem;
+    }
   }
   .pm-experience__reviews,
   .pm-experience__facts {
@@ -706,7 +721,6 @@
   }
   .pm-ticket {
     position: static;
-    grid-row: 1;
   }
   .pm-messages {
     grid-template-columns: 1fr;

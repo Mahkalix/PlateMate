@@ -831,6 +831,14 @@ const backend = createServer(async (req, res) => {
   for (const width of [1440, 390]) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
     assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, 'experience at ' + width);
+    const ticketPlacement = await ev(`(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const ticket = box(".pm-ticket");
+      const menu = box(".pm-experience__details > section");
+      const reviews = box(".pm-experience__review-heading");
+      return { beside: ticket.left >= menu.right, between: ticket.top >= menu.bottom && ticket.bottom <= reviews.top };
+    })()`);
+    assert.equal(width === 390 ? ticketPlacement.between : ticketPlacement.beside, true, 'booking ticket at ' + width);
     if (process.env.PM_QA_DIR) {
       const shot = await cmd('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
       fs.writeFileSync(path.join(process.env.PM_QA_DIR, 'experience-' + width + '.png'), Buffer.from(shot.data, 'base64'));
