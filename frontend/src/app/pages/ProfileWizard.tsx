@@ -101,6 +101,8 @@ export function ProfileWizard() {
     <div className="app pm-inner-page">
       <HomeHeader />
       <main
+        id="contenu-principal"
+        tabIndex={-1}
         className={`pm-wizard pm-connected-wizard${step === 4 ? " pm-wizard--confirmation" : ""}`}
       >
         {step < 4 && <h1>Créez votre profil</h1>}

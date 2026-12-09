@@ -66,7 +66,11 @@ export function HostApplicationPage() {
   return (
     <div className="app pm-inner-page">
       <HomeHeader accountRole="hote" />
-      <main className="pm-wizard pm-wizard--host pm-host-application">
+      <main
+        id="contenu-principal"
+        tabIndex={-1}
+        className="pm-wizard pm-wizard--host pm-host-application"
+      >
         <nav className="pm-breadcrumb" aria-label="Fil d’Ariane">
           <a href="#/devenir-hote">Devenir hôte</a>
           <span aria-hidden="true">/</span>
@@ -171,10 +175,18 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
     setValues(details);
     if (step === 1 && !details.languages.length) {
       setError("Choisissez au moins une langue.");
+      event.currentTarget
+        .querySelector<HTMLInputElement>(
+          '[data-required-group="languages"] input',
+        )
+        ?.focus();
       return;
     }
     if (step === 2 && !values.days.length) {
       setError("Choisissez au moins un jour disponible.");
+      event.currentTarget
+        .querySelector<HTMLInputElement>('[data-required-group="days"] input')
+        ?.focus();
       return;
     }
     setBusy(true);
@@ -260,9 +272,9 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
           onSubmit={submit}
         >
           <header>
-            <h2 ref={heading} tabIndex={-1}>
+            <h1 ref={heading} tabIndex={-1}>
               {titles[step - 1]}
-            </h2>
+            </h1>
             <p>{subtitles[step - 1]}</p>
           </header>
           <fieldset disabled={busy} className="pm-host-application__fields">
@@ -273,7 +285,15 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                   {textField("lastName", "Nom", "Ex. Kali")}
                 </div>
                 {textField("city", "Ville", "Ex. Grenoble")}
-                <fieldset className="pm-choices">
+                <fieldset
+                  className="pm-choices"
+                  data-required-group="languages"
+                  aria-describedby={
+                    error === "Choisissez au moins une langue."
+                      ? "application-error"
+                      : undefined
+                  }
+                >
                   <legend>
                     Langues parlées <span>*</span>
                   </legend>
@@ -363,7 +383,15 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                     />
                   </label>
                 </div>
-                <fieldset className="pm-choices" data-required-group="days">
+                <fieldset
+                  className="pm-choices"
+                  data-required-group="days"
+                  aria-describedby={
+                    error === "Choisissez au moins un jour disponible."
+                      ? "application-error"
+                      : undefined
+                  }
+                >
                   <legend>
                     Jours disponibles <span>*</span>
                   </legend>
@@ -533,7 +561,7 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
             )}
           </div>
           {error && (
-            <p className="pm-form-error" role="alert">
+            <p id="application-error" className="pm-form-error" role="alert">
               {error}
             </p>
           )}
@@ -545,9 +573,9 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
               <img src="/ready/29bf5.svg" alt="" />
             </span>
             <div className="pm-confirmation__heading">
-              <h2 ref={heading} tabIndex={-1}>
+              <h1 ref={heading} tabIndex={-1}>
                 Candidature enregistrée !
-              </h2>
+              </h1>
               <p>
                 Merci {values.firstName}, vos informations pour devenir hôte
                 sont enregistrées sur PlateMate.

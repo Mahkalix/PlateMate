@@ -926,7 +926,7 @@ const backend = createServer(async (req, res) => {
     await go(route);
     await until('!!document.querySelector(".pm-legal h1")');
     assert.equal(await ev('document.querySelector(".pm-legal nav [aria-current=page]").getAttribute("href")'), '#/' + route);
-    assert.equal(await ev('document.querySelectorAll(".pm-footer__legal a").length'),4);
+    assert.equal(await ev('document.querySelector(".pm-footer__legal a[href=\\"#/plan-du-site\\"]") !== null'),true);
     for (const width of [1440,390]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,route + ' at ' + width);
@@ -936,6 +936,13 @@ const backend = createServer(async (req, res) => {
       }
     }
   }
+  await go('plan-du-site');
+  await until('document.querySelector("main h1")?.textContent === "Plan du site"');
+  await ev('document.querySelector(".pm-skip-link").focus()');
+  await cmd('Input.dispatchKeyEvent', {type:'keyDown', key:'Enter', windowsVirtualKeyCode:13});
+  await cmd('Input.dispatchKeyEvent', {type:'keyUp', key:'Enter', windowsVirtualKeyCode:13});
+  assert.equal(await ev('document.activeElement.id'), 'contenu-principal');
+  assert.equal(await ev('location.hash'), '#/plan-du-site');
   await go('devenir-hote');
   await until('!!document.querySelector(".pm-host__start")');
   await ev('document.querySelector(".pm-host__start").click()');

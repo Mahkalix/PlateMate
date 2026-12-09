@@ -20,11 +20,41 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+export function SiteMapPage() {
+  const links = [
+    ["#accueil", "Accueil"],
+    ["#/explorer", "Explorer les tables"],
+    ["#/devenir-hote", "Devenir hôte"],
+    ["#/candidature", "Candidater comme hôte"],
+    ["#/connexion", "Connexion"],
+    ["#/a-propos", "À propos"],
+    ...Object.entries(legalTitles).map(([key, title]) => [`#/${key}`, title]),
+  ];
+  return (
+    <div className="app pm-inner-page">
+      <HomeHeader />
+      <main id="contenu-principal" tabIndex={-1} className="pm-legal">
+        <h1>Plan du site</h1>
+        <ul>
+          {links.map(([href, title]) => (
+            <li key={href}>
+              <a className="pm-history__link" href={href}>
+                {title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </main>
+      <HomeFooter />
+    </div>
+  );
+}
+
 export function LegalPage({ page }: { page: keyof typeof legalTitles }) {
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
-      <main className="pm-legal">
+      <main id="contenu-principal" tabIndex={-1} className="pm-legal">
         <a href="#accueil" className="pm-history__link">
           Retour à l’accueil
         </a>
