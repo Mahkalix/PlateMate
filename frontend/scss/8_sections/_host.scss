@@ -294,3 +294,57 @@
     }
   }
 }
+@media (max-width: 600px) {
+  .app .pm-host {
+    h2,
+    &__join h2 {
+      font-size: 2.8rem;
+    }
+    &__hero {
+      > div {
+        padding: 5.6rem 2.4rem 4.8rem;
+      }
+      h1 {
+        font-size: 3.6rem;
+      }
+      p {
+        font-size: 1.6rem;
+        line-height: 2.2rem;
+      }
+    }
+    &__photo {
+      height: 30rem;
+    }
+    &__benefits {
+      > div {
+        margin-top: 3.2rem;
+        gap: 2.4rem;
+      }
+      h3 {
+        font-size: 1.6rem;
+        line-height: 2.6rem;
+      }
+      p {
+        font-size: 1.6rem;
+        line-height: 2.2rem;
+      }
+    }
+    &__video {
+      padding-block: 2.4rem;
+    }
+    &__faq {
+      padding-block: 3.2rem 4.8rem;
+      gap: 2.4rem;
+      summary {
+        font-size: 1.6rem;
+      }
+    }
+    &__join {
+      padding-block: 4rem;
+      p {
+        font-size: 1.6rem;
+        line-height: 2.2rem;
+      }
+    }
+  }
+}

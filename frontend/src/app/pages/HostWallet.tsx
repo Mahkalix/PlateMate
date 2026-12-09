@@ -326,21 +326,31 @@ export function HostSettlements() {
                 : "Aucun versement pour le moment."}
             </p>
           ) : (
-            <div className="pm-wallet__table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Repas</th>
-                    <th>Invités</th>
-                    <th>Pour vous</th>
-                    <th>Statut</th>
+            <div className="pm-wallet__table-scroll pm-wallet__history-table">
+              <table role="table" aria-label="Historique des repas">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">
+                      Date
+                    </th>
+                    <th scope="col" role="columnheader">
+                      Repas
+                    </th>
+                    <th scope="col" role="columnheader">
+                      Invités
+                    </th>
+                    <th scope="col" role="columnheader">
+                      Pour vous
+                    </th>
+                    <th scope="col" role="columnheader">
+                      Statut
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {rows.slice(0, limit).map((row) => (
-                    <tr key={row.id}>
-                      <td>
+                    <tr key={row.id} role="row">
+                      <td role="cell">
                         {row.startsAt ? (
                           <span className="pm-wallet__date">
                             <img src="/wallet/62574.svg" alt="" />
@@ -355,10 +365,16 @@ export function HostSettlements() {
                           "Date indisponible"
                         )}
                       </td>
-                      <td>{row.title}</td>
-                      <td>{row.guests}</td>
-                      <td>{money(row.cents)}</td>
-                      <td>
+                      <td role="cell">{row.title}</td>
+                      <td role="cell">
+                        {row.guests}
+                        <span className="pm-wallet__guest-label">
+                          {" "}
+                          {row.guests === 1 ? "invité" : "invités"}
+                        </span>
+                      </td>
+                      <td role="cell">{money(row.cents)}</td>
+                      <td role="cell">
                         <span
                           className={`pm-wallet__status ${row.state === "paid" ? "is-paid" : row.state === "failed" || row.state === "cancelled" ? "is-error" : ""}`}
                         >

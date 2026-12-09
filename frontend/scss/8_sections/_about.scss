@@ -170,6 +170,40 @@
       margin-top: 2.4rem;
     }
   }
+  &__support {
+    padding: 6.4rem clamp(2.4rem, 5.5556vw, 8rem);
+    background: var(--pm-cream);
+  }
+  &__support-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 2.4rem 4.8rem;
+    padding: 4rem;
+    border: 1px solid #cbcdd1;
+    border-radius: 1.6rem;
+    background: white;
+  }
+  &__support-copy {
+    flex: 1 1 48rem;
+    display: grid;
+    gap: 1.2rem;
+    h2 {
+      font-size: 3.6rem;
+      text-align: left;
+    }
+    p:first-child {
+      color: var(--pm-red);
+      text-transform: uppercase;
+      font-weight: 700;
+      line-height: 2.6rem;
+    }
+    p:last-child {
+      font-size: 2rem;
+      line-height: 2.4rem;
+    }
+  }
   &__contacts {
     display: flex;
     justify-content: center;
@@ -236,6 +270,111 @@
     &__contacts article {
       width: 100%;
       max-width: 40rem;
+    }
+  }
+}
+@media (max-width: 600px) {
+  .app .pm-about {
+    &__support {
+      display: none;
+    }
+    &__hero {
+      height: 20.8rem;
+    }
+    &__hero-logo {
+      width: 18rem;
+      height: auto;
+    }
+    &__mission {
+      padding-block: 4.8rem;
+      gap: 2.4rem;
+      h1 {
+        font-size: 3.6rem;
+        br {
+          display: none;
+        }
+      }
+      p {
+        font-size: 1.6rem;
+        line-height: 2.2rem;
+      }
+      p + p {
+        margin-top: 1.6rem;
+      }
+    }
+    &__team {
+      padding-block: 4rem 4.8rem;
+      h2 {
+        font-size: 2.8rem;
+      }
+    }
+    &__people {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 3.2rem 1.6rem;
+      margin-top: 3.2rem;
+      h3 {
+        font-size: 1.6rem;
+        line-height: 2rem;
+        margin-top: 1.2rem;
+        overflow-wrap: anywhere;
+      }
+      p {
+        font-size: 1.4rem;
+        line-height: 1.8rem;
+      }
+      h3,
+      p {
+        white-space: normal;
+      }
+    }
+    &__portrait {
+      width: 9.6rem;
+      height: 9.6rem;
+    }
+    &__values {
+      padding-block: 4.8rem;
+      > div {
+        gap: 2.8rem;
+        margin-top: 3.2rem;
+      }
+      h3 {
+        line-height: 2.4rem;
+        margin-bottom: 0.8rem;
+      }
+      p {
+        font-size: 1.6rem;
+        line-height: 2.2rem;
+      }
+    }
+    &__join {
+      padding-block: 4rem 4.8rem;
+      > p {
+        margin-top: 1.6rem;
+        font-size: 1.6rem;
+        line-height: 2.2rem;
+      }
+    }
+    &__contacts {
+      gap: 1.6rem;
+      margin-top: 2.8rem;
+      article {
+        min-height: 0;
+        padding: 2.4rem;
+      }
+      h3,
+      a {
+        font-size: 1.6rem;
+        line-height: 2.6rem;
+      }
+      p {
+        margin-top: 1.2rem;
+        line-height: 2.2rem;
+      }
+      a {
+        margin-top: 1.2rem;
+        overflow-wrap: anywhere;
+      }
     }
   }
 }

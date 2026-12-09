@@ -43,8 +43,7 @@ export function AboutPage() {
         </div>
         <section className="pm-about__mission">
           <h1>
-            Notre
-            <br />
+            Notre <br />
             mission
           </h1>
           <div>
@@ -106,6 +105,24 @@ export function AboutPage() {
                 partenariats@platemate.com
               </a>
             </article>
+          </div>
+        </section>
+        <section className="pm-about__support" aria-labelledby="about-support">
+          <div className="pm-about__support-panel">
+            <div className="pm-about__support-copy">
+              <p>Assistance PlateMate</p>
+              <h2 id="about-support">Besoin d’aide avec le site ?</h2>
+              <p>
+                Un souci de connexion, de réservation ou d’utilisation du site ?
+                Écrivez à l’équipe PlateMate.
+              </p>
+            </div>
+            <a
+              className="pm-button pm-button--yellow"
+              href="mailto:weareplatemate@gmail.com"
+            >
+              Écrire au support
+            </a>
           </div>
         </section>
       </main>
