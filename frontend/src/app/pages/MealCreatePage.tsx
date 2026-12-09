@@ -48,7 +48,7 @@ function NewMealEditor() {
   ) : (
     <div className="app pm-inner-page">
       <HomeHeader accountRole="hote" />
-      <main className="pm-create">
+      <main id="contenu-principal" tabIndex={-1} className="pm-create">
         <h1>Création repas</h1>
         <LoadState error={state.error} retry={state.reload} />
       </main>
@@ -305,7 +305,7 @@ function MealEditor({
   return (
     <div className="app pm-inner-page">
       <HomeHeader accountRole="hote" />
-      <main className="pm-create">
+      <main id="contenu-principal" tabIndex={-1} className="pm-create">
         <header>
           <a className="pm-history__link" href="#/mes-repas/hote">
             Mes repas

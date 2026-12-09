@@ -36,7 +36,7 @@ body {
   button {
     cursor: pointer;
   }
-  :is(a, button, input):focus-visible {
+  :is(a, button, input, select, textarea, summary, video):focus-visible {
     outline: 3px solid var(--pm-teal);
     outline-offset: 3px;
   }
@@ -76,4 +76,25 @@ body {
   letter-spacing: 0.18em;
   font-size: 1.36rem;
   font-weight: 800;
+}
+
+.pm-skip-link {
+  position: fixed;
+  inset-block-start: 1rem;
+  inset-inline-start: 1rem;
+  z-index: 1000;
+  padding: 1rem 1.6rem;
+  background: #fff;
+  color: #141414;
+  font:
+    700 1.6rem/1.5 "DM Sans Variable",
+    Arial,
+    sans-serif;
+  transform: translateY(calc(-100% - 2rem));
+
+  &:focus {
+    transform: none;
+    outline: 3px solid #141414;
+    outline-offset: 3px;
+  }
 }

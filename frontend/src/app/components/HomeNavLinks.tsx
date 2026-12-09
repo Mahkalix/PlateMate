@@ -5,8 +5,14 @@ const nav = [
   ["À propos", "#/a-propos"],
 ];
 
-export function HomeNavLinks({ onNavigate }: { onNavigate?: () => void }) {
-  return nav.map(([name, to]) => (
+export function HomeNavLinks({
+  onNavigate,
+  asList = false,
+}: {
+  onNavigate?: () => void;
+  asList?: boolean;
+}) {
+  const links = nav.map(([name, to]) => (
     <a
       key={name}
       href={to}
@@ -22,4 +28,13 @@ export function HomeNavLinks({ onNavigate }: { onNavigate?: () => void }) {
       {name}
     </a>
   ));
+  return asList ? (
+    <ul>
+      {links.map((link) => (
+        <li key={link.key}>{link}</li>
+      ))}
+    </ul>
+  ) : (
+    links
+  );
 }

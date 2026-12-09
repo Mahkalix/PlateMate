@@ -9,7 +9,7 @@ export function HomeFooter() {
         </a>
         <div className="pm-footer__social">
           <span>
-            <img src="/home/Tiktok.svg" alt="TikTok" />
+            <img src="/home/Tiktok.svg" alt="" />
           </span>
           <a
             href="https://www.instagram.com/weareplatemate/"
@@ -25,6 +25,7 @@ export function HomeFooter() {
       <div className="pm-footer__bottom">
         <span>© 2025 PlateMate. Tous droits réservés.</span>
         <div className="pm-footer__legal">
+          <a href="#/plan-du-site">Plan du site</a>
           <a href="#/mentions-legales">Mentions légales</a>
           <a href="#/confidentialite">Confidentialité</a>
           <a href="#/cgu">CGU</a>

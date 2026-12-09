@@ -240,6 +240,24 @@ const backend = createServer(async (req, res) => {
       }
     }
   };
+  const pressKey = async (key, keyCode) => {
+    await cmd('Input.dispatchKeyEvent', {type:'keyDown', key, code:key, windowsVirtualKeyCode:keyCode});
+    await cmd('Input.dispatchKeyEvent', {type:'keyUp', key, code:key, windowsVirtualKeyCode:keyCode});
+  };
+  await until('!!document.querySelector(".pm-skip-link")');
+  const startUrl = await ev('window.location.href');
+  await pressKey('Tab', 9);
+  assert.equal(await ev('document.activeElement.textContent.trim()'), 'Aller au contenu principal');
+  assert.equal(await ev('document.activeElement.getBoundingClientRect().top >= 0'), true);
+  await pressKey('Enter', 13);
+  assert.equal(await ev('document.activeElement.id'), 'contenu-principal');
+  assert.equal(await ev('window.location.href'), startUrl);
+  await pressKey('Tab', 9);
+  assert.equal(await ev('document.querySelector("main").contains(document.activeElement)'), true);
+  assert.equal(await ev(`document.querySelectorAll('img[alt=""][tabindex]').length`), 0);
+  await ev(`document.querySelector('.pm-footer__legal a[href="#/plan-du-site"]').click()`);
+  await until('document.querySelector("main h1")?.textContent === "Plan du site"');
+  assert.equal(await ev(`!!document.querySelector('main a[href="#/explorer"]')`), true);
   for (const route of ['', 'a-propos', 'devenir-hote']) {
     await go(route);
     await until('!!document.querySelector("main")');
@@ -926,7 +944,7 @@ const backend = createServer(async (req, res) => {
     await go(route);
     await until('!!document.querySelector(".pm-legal h1")');
     assert.equal(await ev('document.querySelector(".pm-legal nav [aria-current=page]").getAttribute("href")'), '#/' + route);
-    assert.equal(await ev('document.querySelectorAll(".pm-footer__legal a").length'),4);
+    assert.equal(await ev('document.querySelectorAll(".pm-footer__legal a").length'),5);
     for (const width of [1440,390]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,route + ' at ' + width);
