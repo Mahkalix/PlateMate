@@ -7,7 +7,7 @@ import {
 } from "react";
 import { api, clearSession, errorMessage, refreshSession } from "./api";
 import type { Profile } from "./profile";
-import { clearHostIntent, rememberHostIntent } from "./navigation";
+import { clearHostIntent } from "./navigation";
 
 type User = { id: string; email: string };
 const Context = createContext<{
@@ -106,13 +106,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
     return (
       <main className="pm-live">
         <h1>Connectez-vous pour continuer</h1>
-        <a
-          className="pm-button"
-          href="#/connexion"
-          onClick={() => {
-            if (window.location.hash === "#/candidature") rememberHostIntent();
-          }}
-        >
+        <a className="pm-button" href="#/connexion">
           Aller à la connexion
         </a>
       </main>

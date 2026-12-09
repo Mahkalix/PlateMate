@@ -25,6 +25,17 @@ export function App() {
   const legalPage = route.slice(2) as keyof typeof legalTitles;
   const isLegalPage =
     Object.hasOwn(legalTitles, legalPage) && route.startsWith("#/");
+  const hostLoginRequired =
+    route === "#/candidature" &&
+    !session.loading &&
+    !session.error &&
+    !session.user;
+  useEffect(() => {
+    if (hostLoginRequired) {
+      rememberHostIntent();
+      window.location.replace("#/connexion");
+    }
+  }, [hostLoginRequired]);
   useEffect(() => {
     if (
       session.user &&
@@ -141,6 +152,7 @@ export function App() {
     );
   if (route === "#/a-propos") return <AboutPage />;
   if (route === "#/devenir-hote") return <HostPage />;
+  if (hostLoginRequired) return null;
   if (route === "#/candidature")
     return (
       <RequireSession>
