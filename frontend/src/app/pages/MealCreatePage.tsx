@@ -297,7 +297,10 @@ function MealEditor({
       showStep(form, 3);
       return;
     }
-    if (consent) void save(true);
+    if (consent) {
+      setStep(5);
+      void save(true);
+    }
   }
   return (
     <div className="app pm-inner-page">

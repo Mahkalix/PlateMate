@@ -641,8 +641,13 @@ const backend = createServer(async (req, res) => {
   await until('document.querySelector(".pm-create__layout")?.dataset.step === "5"');
   assert.equal(await ev('document.querySelector("[name=title]").value'), 'Repas publié');
   assert.equal(publicationCount, 0, 'submitting step 4 with consent only advances to step 5');
+  await ev('document.querySelector(".pm-create__step-nav .pm-button--outline").click()');
+  await until('document.querySelector(".pm-create__layout")?.dataset.step === "4"');
+  await cmd('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await ev('document.querySelector(".pm-create__layout").requestSubmit()');
   await until('document.body.textContent.includes("Réessayer la publication")');
+  await cmd('Emulation.setDeviceMetricsOverride', { width: 393, height: 1000, deviceScaleFactor: 1, mobile: false });
+  assert.ok(await ev('document.querySelector(".pm-create__preview [type=submit]:enabled")?.getClientRects().length'), 'retry remains accessible on mobile after a lost desktop publication response');
   await ev('document.querySelector(".pm-create__preview [type=submit]").click()');
   await until('document.body.textContent.includes("Votre repas est publié")');
   assert.equal(published.title, 'Repas publié');
