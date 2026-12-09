@@ -178,9 +178,6 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
       return;
     }
     setBusy(true);
-    const openStripe =
-      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
-      "stripe";
     try {
       if (step < 3) {
         await api(
@@ -202,7 +199,6 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
           description: values.description.trim(),
         });
         setStep(4);
-        if (openStripe) await stripe();
       }
     } catch (cause) {
       setError(errorMessage(cause));

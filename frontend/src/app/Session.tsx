@@ -108,20 +108,12 @@ export function RequireSession({ children }: { children: ReactNode }) {
         <h1>Connectez-vous pour continuer</h1>
         <a
           className="pm-button"
-          href="/auth/login"
+          href="#/connexion"
           onClick={() => {
             if (window.location.hash === "#/candidature") rememberHostIntent();
           }}
         >
-          Se connecter
-        </a>
-        <a
-          href="/auth/register"
-          onClick={() => {
-            if (window.location.hash === "#/candidature") rememberHostIntent();
-          }}
-        >
-          Créer un compte
+          Aller à la connexion
         </a>
       </main>
     );

@@ -215,9 +215,9 @@ const backend = createServer(async (req, res) => {
   await go('explorer');
   await until('document.body.textContent.includes("Repas de test")');
   assert.equal(loggedIn, false);
-  assert.equal(await ev('document.querySelector(".pm-header__login").getAttribute("href")'), '/auth/login');
-  assert.equal(await ev('document.querySelector(".pm-explorer__banner").getAttribute("href")'), '/auth/login');
-  assert.equal(await ev('document.querySelector(".pm-suggestions__grid .pm-table-card").getAttribute("href")'),'/auth/login');
+  assert.equal(await ev('document.querySelector(".pm-header__login").getAttribute("href")'), '#/connexion');
+  assert.equal(await ev('document.querySelector(".pm-explorer__banner").getAttribute("href")'), '#/connexion');
+  assert.equal(await ev('document.querySelector(".pm-suggestions__grid .pm-table-card").getAttribute("href")'),'#/connexion');
   assert.equal(await ev('document.querySelector(".pm-table-card__tags").textContent.trim()'),'Jazz');
   await captureAudit('explorer-public-live');
   await go('mon-profil/invite');
@@ -463,6 +463,7 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-host-application form").requestSubmit()');
   await until('document.body.textContent.includes("Informations pratiques")');
   assert.equal(hostApplication.step,2);
+  assert.equal(await ev("window.location.href"), origin + "/#/candidature");
   await cmd('Page.reload'); await until('!!document.querySelector("[name=capacity]")');
   await ev(`{ for(const [name,value] of Object.entries({capacity:'6',price:'25.50'})) { const input=document.querySelector('[name='+name+']');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true})); } }`);
   assert.equal(await ev('document.querySelector("[name=price]").value'),'25.50');
@@ -480,6 +481,7 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-host-application form").requestSubmit()');
   await until('document.body.textContent.includes("Candidature enregistrée !") && document.body.textContent.includes("Stripe autorise")');
   assert.equal(isHost,true);
+  assert.equal(stripeOnboardingRequests,0,"submitting the application stays on PlateMate");
   assert.equal(await ev('document.body.textContent.includes("Compte Stripe prêt")'),true);
   assert.equal(await ev('document.body.textContent.includes("Complétez les informations demandées par Stripe.")'),false);
   assert.equal(await ev('document.querySelector(\'.pm-confirmation a[href="#/creer-repas"]\').classList.contains("pm-button--red")'),true);
@@ -816,8 +818,15 @@ const backend = createServer(async (req, res) => {
       }
     }
   }
-  await go('candidature'); await until('document.body.textContent.includes("Connectez-vous pour continuer")');
-  await ev('document.querySelector(\'a[href="/auth/login"]\').click()');
+  await go('devenir-hote');
+  await until('!!document.querySelector(".pm-host__start")');
+  await ev('document.querySelector(".pm-host__start").click()');
+  await until('document.body.textContent.includes("Connectez-vous pour continuer")');
+  await ev('document.querySelector(".pm-live .pm-button").click()');
+  await until('!!document.querySelector(".pm-login__actions a")');
+  assert.equal(await ev("window.location.href"), origin + "/#/connexion");
+  assert.equal(loggedIn,false);
+  await ev('document.querySelector(".pm-login__actions a").click()');
   await until('document.body.textContent.includes("Candidature enregistrée !")');
   assert.equal(await ev('window.location.hash'),'#/candidature','login preserves host application intent');
   await ev('document.querySelector("[aria-controls=account-navigation]").click()');
