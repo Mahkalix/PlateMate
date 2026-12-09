@@ -939,9 +939,6 @@ const backend = createServer(async (req, res) => {
   await go('devenir-hote');
   await until('!!document.querySelector(".pm-host__start")');
   await ev('document.querySelector(".pm-host__start").click()');
-  await until('document.body.textContent.includes("Connectez-vous pour continuer")');
-  assert.equal(await ev('window.location.href'), origin + '/#/candidature');
-  await ev('document.querySelector(".pm-live .pm-button").click()');
   await until('!!document.querySelector(".pm-login__actions a")');
   assert.equal(await ev('window.location.href'), origin + '/#/connexion');
   assert.equal(loggedIn, false);
