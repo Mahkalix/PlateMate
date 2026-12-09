@@ -571,7 +571,7 @@ export function Experience({
           <LoadState error={state.error} retry={state.reload} />
         ) : (
           <div className="pm-experience__layout">
-            <div>
+            <div className="pm-experience__details">
               <header className="pm-experience__hero">
                 {state.data.coverImage && (
                   <img
@@ -646,6 +646,7 @@ export function Experience({
                   )}
                 </dl>
               </section>
+              <BookingTicket key={contextId} card={state.data} />
               <ExperienceReviews
                 hostId={hostId}
                 rating={state.data.averageRating}
@@ -714,7 +715,6 @@ export function Experience({
                 </a>
               </section>
             </div>
-            <BookingTicket key={contextId} card={state.data} />
           </div>
         )}
       </main>

@@ -1,4 +1,7 @@
 .pm-wallet {
+  &__guest-label {
+    display: none;
+  }
   &__topup {
     display: grid;
     gap: 1.6rem;
@@ -190,11 +193,83 @@
   line-height: 1.2;
 }
 @media (max-width: 700px) {
+  .pm-wallet__history-table {
+    overflow: visible;
+    border: 0;
+    table,
+    tbody {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "meal amount" "date guests" "status status";
+      gap: 0.6rem 1rem;
+      padding: 1.2rem;
+      border: 1px solid #cbcdd1;
+      border-radius: 0.8rem;
+      background: white;
+    }
+    tbody tr + tr {
+      margin-top: 0.8rem;
+    }
+    tbody td {
+      padding: 0;
+      border: 0;
+      overflow-wrap: anywhere;
+      &:nth-child(1) {
+        grid-area: date;
+      }
+      &:nth-child(2) {
+        grid-area: meal;
+        font-weight: 700;
+      }
+      &:nth-child(3) {
+        grid-area: guests;
+      }
+      &:nth-child(4) {
+        grid-area: amount;
+        font-weight: 700;
+      }
+      &:nth-child(5) {
+        grid-area: status;
+      }
+    }
+    .pm-wallet__guest-label {
+      display: inline;
+    }
+  }
   .app .pm-wallet__title {
     font-size: 3.6rem;
   }
   .pm-wallet__balance {
     min-height: auto;
+  }
+  .pm-wallet .pm-wallet__balances {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.2rem;
+  }
+  .pm-wallet .pm-wallet__balance--1 {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .pm-wallet
+    .pm-wallet__balance:is(.pm-wallet__balance--0, .pm-wallet__balance--2) {
+    min-width: 0;
+    padding: 1.6rem;
+    strong {
+      font-size: clamp(1.8rem, 5vw, 2.4rem);
+      overflow-wrap: anywhere;
+    }
   }
   .pm-wallet__history-heading {
     flex-wrap: wrap;
