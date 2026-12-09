@@ -197,7 +197,7 @@ const backend = createServer(async (req, res) => {
         })`);
         assert.ok(cards.length);
         for (const card of cards) {
-          assert.ok(name === 'explorer-public-live' ? card.href === '/auth/login' : card.href.startsWith('#/experience/'));
+          assert.ok(name === 'explorer-public-live' ? card.href === '#/connexion' : card.href.startsWith('#/experience/'));
           assert.equal(card.mobileLayout, width === 390);
           assert.ok(width === 390 ? Math.abs(card.posterRatio - 219 / 182.5) < 0.01 : Math.abs(card.ratio - 427 / 296) < 0.01);
         }
@@ -258,9 +258,9 @@ const backend = createServer(async (req, res) => {
   await go('explorer');
   await until('document.body.textContent.includes("Repas de test")');
   assert.equal(loggedIn, false);
-  assert.equal(await ev('document.querySelector(".pm-header__login").getAttribute("href")'), '/auth/login');
-  assert.equal(await ev('document.querySelector(".pm-explorer__banner").getAttribute("href")'), '/auth/login');
-  assert.equal(await ev('document.querySelector(".pm-suggestions__grid .pm-table-card").getAttribute("href")'),'/auth/login');
+  assert.equal(await ev('document.querySelector(".pm-header__login").getAttribute("href")'), '#/connexion');
+  assert.equal(await ev('document.querySelector(".pm-explorer__banner").getAttribute("href")'), '#/connexion');
+  assert.equal(await ev('document.querySelector(".pm-suggestions__grid .pm-table-card").getAttribute("href")'),'#/connexion');
   assert.equal(await ev('document.querySelector(".pm-table-card__tags").textContent.trim()'),'Jazz');
   await captureAudit('explorer-public-live');
   await go('mon-profil/invite');
@@ -268,6 +268,10 @@ const backend = createServer(async (req, res) => {
   await go('explorer');
   await until('!!document.querySelector(".pm-explorer__banner")');
   await ev('document.querySelector(".pm-explorer__banner").click()');
+  await until('!!document.querySelector(".pm-login__actions a")');
+  assert.equal(await ev('window.location.hash'), '#/connexion');
+  assert.equal(loggedIn, false);
+  await ev('document.querySelector(".pm-login__actions a").click()');
   await until('!!document.querySelector("input[name=firstName]")');
   await go('confidentialite');
   await until('!!document.querySelector(".pm-legal")');
@@ -507,6 +511,7 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-host-application form").requestSubmit()');
   await until('document.body.textContent.includes("Informations pratiques")');
   assert.equal(hostApplication.step,2);
+  assert.equal(await ev("window.location.href"), origin + "/#/candidature");
   await cmd('Page.reload'); await until('!!document.querySelector("[name=capacity]")');
   await ev(`{ for(const [name,value] of Object.entries({capacity:'6',price:'25.50'})) { const input=document.querySelector('[name='+name+']');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true})); } }`);
   assert.equal(await ev('document.querySelector("[name=price]").value'),'25.50');
@@ -861,14 +866,17 @@ const backend = createServer(async (req, res) => {
   let releaseBookingRejection;
   bookingRejectionGate = new Promise(resolve => { releaseBookingRejection = resolve; });
   try {
-    await ev('document.querySelector(".pm-ticket form").requestSubmit()');
-    await until('document.querySelector(".pm-ticket button[type=submit]")?.textContent.includes("Envoi")');
-    assert.equal(await ev('document.querySelector(".pm-ticket button[type=submit]").matches(":disabled")'), true);
+    try {
+      await ev('document.querySelector(".pm-ticket form").requestSubmit()');
+      await until('document.querySelector(".pm-ticket button[type=submit]")?.textContent.includes("Envoi")');
+      assert.equal(await ev('document.querySelector(".pm-ticket button[type=submit]").matches(":disabled")'), true);
+    } finally {
+      releaseBookingRejection();
+    }
+    await until('!!document.querySelector(".pm-ticket [role=alert]")');
   } finally {
-    releaseBookingRejection();
     bookingRejectionGate = null;
   }
-  await until('!!document.querySelector(".pm-ticket [role=alert]")');
   assert.equal(booking, null, 'a rejected booking creates no reservation');
   assert.equal(await ev('document.querySelector(".pm-ticket input[name=slot]:checked").value'), slotId);
   await ev('document.querySelector(".pm-ticket form").requestSubmit()');
@@ -928,8 +936,16 @@ const backend = createServer(async (req, res) => {
       }
     }
   }
-  await go('candidature'); await until('document.body.textContent.includes("Connectez-vous pour continuer")');
-  await ev('document.querySelector(\'a[href="/auth/login"]\').click()');
+  await go('devenir-hote');
+  await until('!!document.querySelector(".pm-host__start")');
+  await ev('document.querySelector(".pm-host__start").click()');
+  await until('document.body.textContent.includes("Connectez-vous pour continuer")');
+  assert.equal(await ev('window.location.href'), origin + '/#/candidature');
+  await ev('document.querySelector(".pm-live .pm-button").click()');
+  await until('!!document.querySelector(".pm-login__actions a")');
+  assert.equal(await ev('window.location.href'), origin + '/#/connexion');
+  assert.equal(loggedIn, false);
+  await ev('document.querySelector(".pm-login__actions a").click()');
   await until('document.body.textContent.includes("Candidature enregistrée !")');
   assert.equal(await ev('window.location.hash'),'#/candidature','login preserves host application intent');
   await ev('document.querySelector("[aria-controls=account-navigation]").click()');

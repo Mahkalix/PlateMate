@@ -115,7 +115,7 @@ export function ExplorerPage() {
           </p>
         </header>
         {!user && (
-          <a className="pm-explorer__banner" href="/auth/login">
+          <a className="pm-explorer__banner" href="#/connexion">
             Connectez-vous pour en voir plus !
           </a>
         )}

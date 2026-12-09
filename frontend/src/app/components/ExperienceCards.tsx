@@ -57,7 +57,7 @@ function LockedPreview() {
   return (
     <a
       className="pm-explorer__locked"
-      href="/auth/login"
+      href="#/connexion"
       aria-label="Se connecter pour découvrir plus d’expériences"
     >
       <span className="pm-explorer__cards" aria-hidden="true">
@@ -95,7 +95,7 @@ function DiscoveryCards({
                 photo={table.photo}
                 portrait={table.portrait}
                 variant={featured ? "filled" : "outline"}
-                href={signedIn ? "#/devenir-hote" : "/auth/login"}
+                href={signedIn ? "#/devenir-hote" : "#/connexion"}
               />
             );
           },
@@ -213,7 +213,7 @@ export function ExperienceCards({
                 href={
                   user
                     ? `#/experience/${card.hostId}/${card.contextId}`
-                    : "/auth/login"
+                    : "#/connexion"
                 }
               />
             ))}
