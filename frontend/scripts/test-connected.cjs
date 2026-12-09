@@ -866,14 +866,17 @@ const backend = createServer(async (req, res) => {
   let releaseBookingRejection;
   bookingRejectionGate = new Promise(resolve => { releaseBookingRejection = resolve; });
   try {
-    await ev('document.querySelector(".pm-ticket form").requestSubmit()');
-    await until('document.querySelector(".pm-ticket button[type=submit]")?.textContent.includes("Envoi")');
-    assert.equal(await ev('document.querySelector(".pm-ticket button[type=submit]").matches(":disabled")'), true);
+    try {
+      await ev('document.querySelector(".pm-ticket form").requestSubmit()');
+      await until('document.querySelector(".pm-ticket button[type=submit]")?.textContent.includes("Envoi")');
+      assert.equal(await ev('document.querySelector(".pm-ticket button[type=submit]").matches(":disabled")'), true);
+    } finally {
+      releaseBookingRejection();
+    }
+    await until('!!document.querySelector(".pm-ticket [role=alert]")');
   } finally {
-    releaseBookingRejection();
     bookingRejectionGate = null;
   }
-  await until('!!document.querySelector(".pm-ticket [role=alert]")');
   assert.equal(booking, null, 'a rejected booking creates no reservation');
   assert.equal(await ev('document.querySelector(".pm-ticket input[name=slot]:checked").value'), slotId);
   await ev('document.querySelector(".pm-ticket form").requestSubmit()');
