@@ -38,7 +38,7 @@ export function AfterMealPage({ host, id }: { host: boolean; id: string }) {
   return (
     <div className="app pm-inner-page">
       <HomeHeader accountRole={host ? "hote" : "invite"} />
-      <main className="pm-after">
+      <main id="contenu-principal" tabIndex={-1} className="pm-after">
         {host ? <HostAfterMeal id={id} /> : <GuestAfterMeal key={id} id={id} />}
       </main>
       <HomeFooter />
