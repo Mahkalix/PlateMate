@@ -66,7 +66,11 @@ export function HostApplicationPage() {
   return (
     <div className="app pm-inner-page">
       <HomeHeader accountRole="hote" />
-      <main className="pm-wizard pm-wizard--host pm-host-application">
+      <main
+        id="contenu-principal"
+        tabIndex={-1}
+        className="pm-wizard pm-wizard--host pm-host-application"
+      >
         <nav className="pm-breadcrumb" aria-label="Fil d’Ariane">
           <a href="#/devenir-hote">Devenir hôte</a>
           <span aria-hidden="true">/</span>

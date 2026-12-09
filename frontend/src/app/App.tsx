@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SiteMapPage } from "./pages/SiteMapPage";
 import { HomePage } from "./pages/HomePage";
 import { AboutPage } from "./pages/AboutPage";
 import { HostPage } from "./pages/HostPage";
@@ -25,6 +26,7 @@ export function App() {
   const legalPage = route.slice(2) as keyof typeof legalTitles;
   const isLegalPage =
     Object.hasOwn(legalTitles, legalPage) && route.startsWith("#/");
+  const isSiteMap = route === "#/plan-du-site";
   const hostLoginRequired =
     route === "#/candidature" &&
     !session.loading &&
@@ -51,6 +53,7 @@ export function App() {
       !session.profile &&
       route !== "#/profil" &&
       !isLegalPage &&
+      !isSiteMap &&
       route !== "#/explorer"
     ) {
       if (route === "#/candidature") rememberHostIntent();
@@ -63,6 +66,7 @@ export function App() {
     session.profile,
     route,
     isLegalPage,
+    isSiteMap,
   ]);
   useEffect(() => {
     const navigate = () => {
@@ -85,9 +89,11 @@ export function App() {
     !session.error &&
     route !== "#/profil" &&
     !isLegalPage &&
+    !isSiteMap &&
     route !== "#/explorer"
   )
     return null;
+  if (isSiteMap) return <SiteMapPage />;
   if (isLegalPage) return <LegalPage key={route} page={legalPage} />;
   if (route === "#/profil")
     return (
