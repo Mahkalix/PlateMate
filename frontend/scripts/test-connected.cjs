@@ -240,6 +240,47 @@ const backend = createServer(async (req, res) => {
       }
     }
   };
+  const pressKey = async (key, keyCode, modifiers = 0) => {
+    const params = {key, code:key, windowsVirtualKeyCode:keyCode, modifiers};
+    await cmd('Input.dispatchKeyEvent', {type:'keyDown', ...params, text:key === 'Enter' ? '\r' : ''});
+    await cmd('Input.dispatchKeyEvent', {type:'keyUp', ...params});
+  };
+  await until('!!document.querySelector(".pm-skip-link")');
+  const startUrl = await ev('window.location.href');
+  await pressKey('Tab', 9);
+  assert.equal(await ev('document.activeElement.textContent.trim()'), 'Aller au contenu principal');
+  assert.equal(await ev('document.activeElement.getBoundingClientRect().top >= 0'), true);
+  await pressKey('Enter', 13);
+  assert.equal(await ev('document.activeElement.id'), 'contenu-principal');
+  assert.equal(await ev('window.location.href'), startUrl);
+  await pressKey('Tab', 9);
+  assert.equal(await ev('document.querySelector("main").contains(document.activeElement)'), true);
+  assert.equal(await ev(`document.querySelectorAll('img[alt=""][tabindex]').length`), 0);
+  await ev(`document.querySelector('.pm-footer__legal a[href="#/plan-du-site"]').click()`);
+  await until('document.querySelector("main h1")?.textContent === "Plan du site"');
+  assert.equal(await ev(`!!document.querySelector('main a[href="#/explorer"]')`), true);
+  assert.equal(await ev(`!!document.querySelector('main a[href="#/connexion"]')`), true);
+  await captureAudit('plan-du-site');
+  await ev(`document.querySelector('main a[href="#/mentions-legales"]').click()`);
+  await until('document.querySelector("main h1")?.textContent === "Mentions légales"');
+  for (const width of [1440,390]) {
+    await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+    await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    await ev('document.querySelector(".pm-skip-link").focus()');
+    await pressKey('Enter', 13);
+    assert.equal(await ev('location.hash'), '#/mentions-legales');
+    assert.equal(await ev('document.activeElement.id'), 'contenu-principal');
+    await pressKey('Tab', 9);
+    assert.equal(await ev('document.activeElement.matches("main .pm-history__link")'), true);
+    assert.equal(await ev('document.activeElement.getBoundingClientRect().top >= document.querySelector(".pm-header").getBoundingClientRect().bottom'), true, 'Focus below sticky header at ' + width);
+  }
+  await ev('document.querySelector(".pm-menu-toggle").focus()');
+  await pressKey('Enter', 13);
+  await until('document.querySelector(".pm-menu-toggle").ariaExpanded === "true"');
+  await pressKey('Tab', 9, 8); // Shift+Tab to the logo
+  await pressKey('Tab', 9, 8);
+  assert.equal(await ev('document.activeElement.matches(".pm-skip-link")'), true);
+  assert.equal(await ev('document.querySelector(".pm-menu-toggle").ariaExpanded'), 'false');
   for (const route of ['', 'a-propos', 'devenir-hote']) {
     await go(route);
     await until('!!document.querySelector("main")');
@@ -276,7 +317,9 @@ const backend = createServer(async (req, res) => {
   await go('confidentialite');
   await until('!!document.querySelector(".pm-legal")');
   assert.equal(profile,null,'privacy is accessible before profile completion');
-  await go('profil');
+  await go('plan-du-site');
+  await until(`!!document.querySelector('main a[href="#/profil"]')`);
+  await ev(`document.querySelector('main a[href="#/profil"]').click()`);
   await until('!!document.querySelector("input[name=firstName]")');
   await captureAudit('profile-step-1');
   for (const [name, value] of Object.entries({firstName:'Alex',lastName:'Test',city:'Grenoble'})) {
@@ -303,7 +346,9 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelector(".pm-confirmation__icon img").getBoundingClientRect().width'),32);
   assert.equal(profile.firstName, 'Alex'); assert.equal(profile.consent, false);
   assert.deepEqual(profile.languages, ['français']); assert.deepEqual(profile.affinities, ['randonnée']);
-  await go('mes-repas/invite');
+  await go('plan-du-site');
+  await until(`!!document.querySelector('main a[href="#/messages"]')`);
+  await ev(`document.querySelector('main a[href="#/mes-repas/invite"]').click()`);
   await until('document.body.textContent.includes("Aucun repas à venir")');
   await captureAudit('meals-empty-guest');
   await go('mes-repas/hote');
@@ -926,7 +971,7 @@ const backend = createServer(async (req, res) => {
     await go(route);
     await until('!!document.querySelector(".pm-legal h1")');
     assert.equal(await ev('document.querySelector(".pm-legal nav [aria-current=page]").getAttribute("href")'), '#/' + route);
-    assert.equal(await ev('document.querySelectorAll(".pm-footer__legal a").length'),4);
+    assert.equal(await ev('document.querySelectorAll(".pm-footer__legal a").length'),5);
     for (const width of [1440,390]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,route + ' at ' + width);

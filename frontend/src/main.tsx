@@ -10,6 +10,19 @@ import "../scss/8_sections/_profile-flow.scss";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <SessionProvider>
+      <a
+        className="pm-skip-link"
+        href="#contenu-principal"
+        onClick={(event) => {
+          event.preventDefault();
+          const main = document.getElementById("contenu-principal");
+          if (!main) return;
+          main.focus({ preventScroll: true });
+          main.scrollIntoView();
+        }}
+      >
+        Aller au contenu principal
+      </a>
       <App />
     </SessionProvider>
   </React.StrictMode>,

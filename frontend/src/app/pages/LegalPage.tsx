@@ -24,7 +24,7 @@ export function LegalPage({ page }: { page: keyof typeof legalTitles }) {
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
-      <main className="pm-legal">
+      <main id="contenu-principal" tabIndex={-1} className="pm-legal">
         <a href="#accueil" className="pm-history__link">
           Retour à l’accueil
         </a>

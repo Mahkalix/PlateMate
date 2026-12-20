@@ -60,7 +60,7 @@ export function HostPage() {
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
-      <main className="pm-host">
+      <main id="contenu-principal" tabIndex={-1} className="pm-host">
         <section className="pm-host__hero">
           <img
             className="pm-host__flourish pm-host__flourish--top"

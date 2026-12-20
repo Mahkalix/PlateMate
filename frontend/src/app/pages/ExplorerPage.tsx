@@ -105,7 +105,7 @@ export function ExplorerPage() {
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
-      <main className="pm-explorer">
+      <main id="contenu-principal" tabIndex={-1} className="pm-explorer">
         <header className="pm-explorer__heading">
           <h1>Explorer les expériences</h1>
           <p>

@@ -13,7 +13,7 @@ export function HomePage() {
   return (
     <div id="accueil" className="app">
       <HomeHeader />
-      <main>
+      <main id="contenu-principal" tabIndex={-1}>
         <Hero />
         <TrustBar />
         <FeaturedTables />

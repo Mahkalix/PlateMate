@@ -28,7 +28,7 @@ export function AboutPage() {
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
-      <main className="pm-about">
+      <main id="contenu-principal" tabIndex={-1} className="pm-about">
         <div className="pm-about__hero">
           <img
             className="pm-about__hero-photo"

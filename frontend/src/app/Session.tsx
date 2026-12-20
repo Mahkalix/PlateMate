@@ -91,20 +91,20 @@ export function RequireSession({ children }: { children: ReactNode }) {
   const { user, loading, error, retry } = useSession();
   if (loading)
     return (
-      <main className="pm-live">
+      <main id="contenu-principal" tabIndex={-1} className="pm-live">
         <p role="status">Chargement de votre session.</p>
       </main>
     );
   if (error)
     return (
-      <main className="pm-live">
+      <main id="contenu-principal" tabIndex={-1} className="pm-live">
         <p role="alert">{error}</p>
         <button onClick={retry}>Réessayer</button>
       </main>
     );
   if (!user)
     return (
-      <main className="pm-live">
+      <main id="contenu-principal" tabIndex={-1} className="pm-live">
         <h1>Connectez-vous pour continuer</h1>
         <a className="pm-button" href="#/connexion">
           Aller à la connexion
