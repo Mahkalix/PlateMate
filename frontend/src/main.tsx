@@ -14,10 +14,10 @@ createRoot(document.getElementById("root")!).render(
         className="pm-skip-link"
         href="#contenu-principal"
         onClick={(event) => {
+          event.preventDefault();
           const main = document.getElementById("contenu-principal");
           if (!main) return;
-          event.preventDefault();
-          main.focus();
+          main.focus({ preventScroll: true });
           main.scrollIntoView();
         }}
       >

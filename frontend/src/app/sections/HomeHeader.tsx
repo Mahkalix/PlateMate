@@ -73,6 +73,13 @@ export function HomeHeader({
         <header
           ref={header}
           className={scrolled ? "pm-header is-scrolled" : "pm-header"}
+          onBlur={(event) => {
+            if (
+              event.relatedTarget &&
+              !event.currentTarget.contains(event.relatedTarget)
+            )
+              setOpen(false);
+          }}
         >
           <a
             href="#accueil"

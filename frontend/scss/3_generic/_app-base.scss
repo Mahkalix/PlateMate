@@ -78,6 +78,10 @@ body {
   font-weight: 800;
 }
 
+#contenu-principal {
+  scroll-margin-block-start: calc(var(--nav-height, 0px) + 1rem);
+}
+
 .pm-skip-link {
   position: fixed;
   inset-block-start: 1rem;

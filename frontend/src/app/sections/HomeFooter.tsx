@@ -28,7 +28,7 @@ export function HomeFooter() {
           <a href="#/plan-du-site">Plan du site</a>
           <a href="#/mentions-legales">Mentions légales</a>
           <a href="#/confidentialite">Confidentialité</a>
-          <a href="#/cgu">CGU</a>
+          <a href="#/cgu">Conditions d’utilisation</a>
           <a href="#/charte-hote">Charte de l’hôte</a>
         </div>
       </div>
