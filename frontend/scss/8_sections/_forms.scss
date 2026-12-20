@@ -3,7 +3,7 @@
   .pm-wizard {
     padding: 7.2rem 6rem;
     position: relative;
-    h1 {
+    > h1 {
       font-size: 4.8rem;
       line-height: 1.2;
       text-align: center;
@@ -102,7 +102,8 @@
     > header {
       min-height: 5.6rem;
     }
-    :is(h1, h2) {
+    > header :is(h1, h2),
+    > .pm-confirmation__heading :is(h1, h2) {
       font-size: 2.8rem;
       line-height: 1.2;
       text-transform: uppercase;
@@ -344,8 +345,10 @@
     border-radius: 1.2rem;
     background: #f2f2f3;
     padding: 2.4rem;
-    h3 {
+    h2 {
       margin: 0;
+      font-weight: 700;
+      letter-spacing: normal;
       font-size: 1.6rem;
       line-height: 1.65;
     }
@@ -478,7 +481,9 @@
     color: white;
     padding: 2.4rem;
     border-radius: 1.2rem;
-    h3 {
+    h2 {
+      font-family: inherit;
+      letter-spacing: normal;
       font-size: 1.6rem;
       line-height: 1.65;
       font-weight: 600;
@@ -547,15 +552,12 @@
     .pm-wizard {
       min-height: 0;
       padding: 4rem 1.6rem;
-      h1 {
+      > h1 {
         font-size: 3.2rem;
       }
     }
     .pm-form-card {
       padding: 2.4rem;
-      :is(h1, h2) {
-        font-size: 2.8rem;
-      }
       header p {
         line-height: 1.5;
       }

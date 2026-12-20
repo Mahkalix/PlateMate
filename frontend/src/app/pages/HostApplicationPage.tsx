@@ -28,6 +28,10 @@ type Application = {
   step: number;
   submittedAt: string | null;
 };
+type ApplicationError = {
+  message: string;
+  group?: "languages" | "days";
+};
 const languages = [
   "Français",
   "Arabe",
@@ -66,11 +70,7 @@ export function HostApplicationPage() {
   return (
     <div className="app pm-inner-page">
       <HomeHeader accountRole="hote" />
-      <main
-        id="contenu-principal"
-        tabIndex={-1}
-        className="pm-wizard pm-wizard--host pm-host-application"
-      >
+      <main className="pm-wizard pm-wizard--host pm-host-application">
         <nav className="pm-breadcrumb" aria-label="Fil d’Ariane">
           <a href="#/devenir-hote">Devenir hôte</a>
           <span aria-hidden="true">/</span>
@@ -118,18 +118,24 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
   const [price, setPrice] = useState(() =>
     values.priceCents === null ? "" : String(values.priceCents / 100),
   );
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApplicationError | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false),
     [acceptCharter, setAcceptCharter] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const choices = useRef<HTMLFieldSetElement>(null);
   useEffect(() => {
     heading.current?.focus();
     window.scrollTo(0, 0);
   }, [step]);
+  useEffect(() => {
+    if (!error?.group || !choices.current) return;
+    choices.current.querySelector("input")?.focus({ preventScroll: true });
+    choices.current.scrollIntoView({ block: "center" });
+  }, [error]);
   function change<K extends keyof Details>(key: K, value: Details[K]) {
     setValues((current) => ({ ...current, [key]: value }));
-    setError("");
+    if (!error?.group || error.group === key) setError(null);
   }
   function toggle(key: "languages" | "days", value: string) {
     const tag = value.toLocaleLowerCase("fr");
@@ -156,7 +162,6 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    setError("");
     const details = {
       ...values,
       priceCents: price === "" ? null : Math.round(Number(price) * 100),
@@ -174,21 +179,20 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
     };
     setValues(details);
     if (step === 1 && !details.languages.length) {
-      setError("Choisissez au moins une langue.");
-      event.currentTarget
-        .querySelector<HTMLInputElement>(
-          '[data-required-group="languages"] input',
-        )
-        ?.focus();
+      setError({
+        group: "languages",
+        message: "Choisissez au moins une langue.",
+      });
       return;
     }
     if (step === 2 && !values.days.length) {
-      setError("Choisissez au moins un jour disponible.");
-      event.currentTarget
-        .querySelector<HTMLInputElement>('[data-required-group="days"] input')
-        ?.focus();
+      setError({
+        group: "days",
+        message: "Choisissez au moins un jour disponible.",
+      });
       return;
     }
+    setError(null);
     setBusy(true);
     try {
       if (step < 3) {
@@ -213,7 +217,7 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
         setStep(4);
       }
     } catch (cause) {
-      setError(errorMessage(cause));
+      setError({ message: errorMessage(cause) });
     } finally {
       setBusy(false);
     }
@@ -244,6 +248,11 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
       </label>
     );
   }
+  const choiceError = error?.group && (
+    <p id="application-error" className="pm-form-error" role="alert">
+      {error.message}
+    </p>
+  );
   return (
     <>
       <ol className="pm-stepper" aria-label="Étapes de la candidature">
@@ -286,10 +295,11 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                 </div>
                 {textField("city", "Ville", "Ex. Grenoble")}
                 <fieldset
+                  ref={choices}
                   className="pm-choices"
                   data-required-group="languages"
                   aria-describedby={
-                    error === "Choisissez au moins une langue."
+                    error?.group === "languages"
                       ? "application-error"
                       : undefined
                   }
@@ -297,6 +307,7 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                   <legend>
                     Langues parlées <span>*</span>
                   </legend>
+                  {choiceError}
                   <div>
                     {languages.map((label) => (
                       <label key={label}>
@@ -317,9 +328,10 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                         maxLength={80}
                         aria-label="Autre langue"
                         value={otherLanguage}
-                        onChange={(event) =>
-                          setOtherLanguage(event.target.value)
-                        }
+                        onChange={(event) => {
+                          setOtherLanguage(event.target.value);
+                          if (/[^\s,]/.test(event.target.value)) setError(null);
+                        }}
                       />
                     </label>
                   </div>
@@ -384,17 +396,17 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                   </label>
                 </div>
                 <fieldset
+                  ref={choices}
                   className="pm-choices"
                   data-required-group="days"
                   aria-describedby={
-                    error === "Choisissez au moins un jour disponible."
-                      ? "application-error"
-                      : undefined
+                    error?.group === "days" ? "application-error" : undefined
                   }
                 >
                   <legend>
                     Jours disponibles <span>*</span>
                   </legend>
+                  {choiceError}
                   <div>
                     {days.map((label) => (
                       <label key={label}>
@@ -459,7 +471,7 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                   </small>
                 </div>
                 <section className="pm-fees">
-                  <h3>Récapitulatif des frais</h3>
+                  <h2>Récapitulatif des frais</h2>
                   <dl>
                     <div>
                       <dt>Commission PlateMate</dt>
@@ -528,11 +540,11 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() =>
-                  step === 1
-                    ? (window.location.hash = "#/devenir-hote")
-                    : setStep(step - 1)
-                }
+                onClick={() => {
+                  setError(null);
+                  if (step === 1) window.location.hash = "#/devenir-hote";
+                  else setStep(step - 1);
+                }}
               >
                 <img
                   src={`/ready/${step === 1 ? "20adb" : "b64e3"}.svg`}
@@ -560,9 +572,9 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
               </p>
             )}
           </div>
-          {error && (
-            <p id="application-error" className="pm-form-error" role="alert">
-              {error}
+          {error && !error.group && (
+            <p className="pm-form-error" role="alert">
+              {error.message}
             </p>
           )}
         </form>
@@ -586,7 +598,7 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                 {(payoutsEnabled) => (
                   <>
                     <div className="pm-next-steps">
-                      <h3>Prochaines étapes</h3>
+                      <h2>Prochaines étapes</h2>
                       <div>
                         <span>1</span>
                         <div>
@@ -625,11 +637,11 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                         onClick={async () => {
                           if (busy) return;
                           setBusy(true);
-                          setError("");
+                          setError(null);
                           try {
                             await stripe();
                           } catch (cause) {
-                            setError(errorMessage(cause));
+                            setError({ message: errorMessage(cause) });
                             setBusy(false);
                           }
                         }}
@@ -653,7 +665,10 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                         type="button"
                         className="pm-history__link"
                         disabled={busy}
-                        onClick={() => setStep(1)}
+                        onClick={() => {
+                          setError(null);
+                          setStep(1);
+                        }}
                       >
                         Modifier mes informations
                       </button>
@@ -666,7 +681,7 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
               Une question ?{" "}
               <a href="mailto:weareplatemate@gmail.com">Contactez PlateMate</a>
             </p>
-            {error && <p role="alert">{error}</p>}
+            {error && <p role="alert">{error.message}</p>}
           </section>
         </>
       )}

@@ -52,7 +52,7 @@ export function MessagesPage({ peer }: { peer?: string }) {
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
-      <main id="contenu-principal" tabIndex={-1} className="pm-messages">
+      <main className="pm-messages">
         <aside className="pm-messages__sidebar">
           <h1>Messages</h1>
           <div

@@ -483,7 +483,26 @@ const backend = createServer(async (req, res) => {
   await until('location.hash === "#/mon-profil/hote" && !!document.querySelector(\'a[href="#/candidature"]\') && !document.querySelector(".pm-wallet")');
   await ev('document.querySelector(\'a[href="#/candidature"]\').click()');
   await until('document.body.textContent.includes("Parlez-nous de vous")');
+  const checkMissingChoice = async (group, message) => {
+    await ev(`{
+      const next = document.querySelector('.pm-host-application .pm-form-actions button[type=submit]');
+      next.focus();
+      next.click();
+    }`);
+    await until(`document.activeElement === document.querySelector('[data-required-group="${group}"] input')`);
+    assert.equal(await ev('document.activeElement.closest("fieldset").getAttribute("aria-describedby")'), 'application-error');
+    assert.equal(await ev('document.querySelector("#application-error[role=alert]").textContent'), message);
+    assert.equal(await ev(`[document.activeElement, document.querySelector("#application-error")].every(element => {
+      const {top, bottom} = element.getBoundingClientRect();
+      return top >= document.querySelector(".pm-header").getBoundingClientRect().bottom && bottom <= innerHeight;
+    })`), true, group + ' error and focus are visible together');
+  };
+  const checkChoiceCleared = async () => {
+    assert.equal(await ev('document.querySelector("#application-error, .pm-host-application .pm-choices[aria-describedby]")'), null);
+  };
   const captureApplication = async stage => {
+    assert.equal(await ev('document.querySelectorAll(".pm-host-application h1").length'), 1);
+    if (stage >= 3) assert.equal(await ev('document.querySelectorAll(".pm-host-application h2").length'), 1);
     for (const width of [1440,390]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
       await ev('document.fonts.ready');
@@ -499,15 +518,23 @@ const backend = createServer(async (req, res) => {
     }
   };
   await captureApplication(1);
+  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:667,deviceScaleFactor:1,mobile:false});
   await ev(`{
     const description=document.querySelector('textarea[name=description]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(description,'Une cuisine de famille et de saison, partagée autour d’une grande table pour faire de nouvelles rencontres et découvrir les histoires de chacun.');
     description.dispatchEvent(new Event('input',{bubbles:true}));
+    document.querySelectorAll('[data-required-group=languages] input:checked').forEach(input => input.click());
+  }`);
+  await checkMissingChoice('languages', 'Choisissez au moins une langue.');
+  await checkMissingChoice('languages', 'Choisissez au moins une langue.');
+  await ev(`{
     const language=document.querySelector('[name=otherLanguage]');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(language,'Langue des signes');
     language.dispatchEvent(new Event('input',{bubbles:true}));
   }`);
   assert.equal(await ev('document.querySelector("[name=otherLanguage]").value'),'Langue des signes');
+  await checkChoiceCleared();
+  await ev('document.querySelector("[data-required-group=languages] input").click()');
   await ev('document.querySelector(".pm-host-application form").requestSubmit()');
   await until('document.body.textContent.includes("Informations pratiques")');
   assert.equal(hostApplication.step,2);
@@ -515,9 +542,15 @@ const backend = createServer(async (req, res) => {
   await cmd('Page.reload'); await until('!!document.querySelector("[name=capacity]")');
   await ev(`{ for(const [name,value] of Object.entries({capacity:'6',price:'25.50'})) { const input=document.querySelector('[name='+name+']');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true})); } }`);
   assert.equal(await ev('document.querySelector("[name=price]").value'),'25.50');
+  await checkMissingChoice('days', 'Choisissez au moins un jour disponible.');
+  await ev('document.querySelector(".pm-host-application .pm-form-actions button[type=button]").click()');
+  await until('document.querySelector("[name=otherLanguage]")');
+  await checkChoiceCleared();
   await ev('document.querySelector(".pm-host-application form").requestSubmit()');
-  await until('document.body.textContent.includes("Choisissez au moins un jour")');
+  await until('document.querySelector("[name=capacity]")');
+  await checkMissingChoice('days', 'Choisissez au moins un jour disponible.');
   await ev('[...document.querySelectorAll(".pm-choices label")].find(label => label.textContent.trim()==="Samedi").querySelector("input").click()');
+  await checkChoiceCleared();
   await captureApplication(2);
   await ev('document.querySelector(".pm-host-application form").requestSubmit()');
   await until('document.body.textContent.includes("Vérification et paiement")');
@@ -926,7 +959,7 @@ const backend = createServer(async (req, res) => {
     await go(route);
     await until('!!document.querySelector(".pm-legal h1")');
     assert.equal(await ev('document.querySelector(".pm-legal nav [aria-current=page]").getAttribute("href")'), '#/' + route);
-    assert.equal(await ev('document.querySelector(".pm-footer__legal a[href=\\"#/plan-du-site\\"]") !== null'),true);
+    assert.equal(await ev('document.querySelectorAll(".pm-footer__legal a").length'),4);
     for (const width of [1440,390]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,route + ' at ' + width);
@@ -936,13 +969,6 @@ const backend = createServer(async (req, res) => {
       }
     }
   }
-  await go('plan-du-site');
-  await until('document.querySelector("main h1")?.textContent === "Plan du site"');
-  await ev('document.querySelector(".pm-skip-link").focus()');
-  await cmd('Input.dispatchKeyEvent', {type:'keyDown', key:'Enter', windowsVirtualKeyCode:13});
-  await cmd('Input.dispatchKeyEvent', {type:'keyUp', key:'Enter', windowsVirtualKeyCode:13});
-  assert.equal(await ev('document.activeElement.id'), 'contenu-principal');
-  assert.equal(await ev('location.hash'), '#/plan-du-site');
   await go('devenir-hote');
   await until('!!document.querySelector(".pm-host__start")');
   await ev('document.querySelector(".pm-host__start").click()');

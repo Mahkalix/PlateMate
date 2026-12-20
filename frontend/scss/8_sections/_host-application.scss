@@ -28,8 +28,9 @@
     font-weight: 600;
     line-height: 1;
   }
-  .pm-form-card h1:focus {
-    outline: none;
+  .pm-form-card h1:focus-visible {
+    outline: 3px solid var(--pm-teal);
+    outline-offset: 3px;
   }
   .pm-choices input[type="checkbox"],
   .pm-consents input[type="checkbox"] {
@@ -44,6 +45,9 @@
   }
   .pm-field input:not([type="file"]) {
     height: 5.2rem;
+  }
+  .pm-choices .pm-form-error {
+    margin-bottom: 1.2rem;
   }
   .pm-choices > div {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -80,7 +84,7 @@
     font-size: 1.4rem;
   }
   .pm-fees {
-    h3 {
+    h2 {
       font-family: "DM Sans Variable", sans-serif;
     }
   }

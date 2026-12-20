@@ -175,8 +175,6 @@ export function Shell({
     >
       <HomeHeader accountRole={role} accountName={name} />
       <main
-        id="contenu-principal"
-        tabIndex={-1}
         className={
           accountPage
             ? `pm-account ${meals ? `pm-live pm-history${role === "hote" ? " pm-history--host" : ""}` : wallet ? "pm-wallet" : "pm-profile"}`
@@ -561,7 +559,7 @@ export function Experience({
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
-      <main id="contenu-principal" tabIndex={-1} className="pm-experience">
+      <main className="pm-experience">
         <nav aria-label="Fil d’Ariane" className="pm-experience__breadcrumb">
           <a href="#accueil">Accueil</a>
           <span>/</span>
@@ -1591,7 +1589,7 @@ export function ConnectedLogin() {
   return (
     <div className="app pm-inner-page">
       <HomeHeader />
-      <main id="contenu-principal" tabIndex={-1} className="pm-login">
+      <main className="pm-login">
         <header>
           <h1>Connexion</h1>
           <p>Connectez-vous pour retrouver vos hôtes préférés</p>

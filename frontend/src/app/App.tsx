@@ -10,7 +10,7 @@ import { MessagesPage } from "./pages/MessagesPage";
 import { WalletPage } from "./pages/WalletPage";
 import { MealCreatePage } from "./pages/MealCreatePage";
 import { AfterMealPage } from "./pages/AfterMealPage";
-import { LegalPage, SiteMapPage, legalTitles } from "./pages/LegalPage";
+import { LegalPage, legalTitles } from "./pages/LegalPage";
 import {
   ConnectedProfile,
   ConnectedExplorer,
@@ -51,7 +51,6 @@ export function App() {
       !session.profile &&
       route !== "#/profil" &&
       !isLegalPage &&
-      route !== "#/plan-du-site" &&
       route !== "#/explorer"
     ) {
       if (route === "#/candidature") rememberHostIntent();
@@ -86,11 +85,9 @@ export function App() {
     !session.error &&
     route !== "#/profil" &&
     !isLegalPage &&
-    route !== "#/plan-du-site" &&
     route !== "#/explorer"
   )
     return null;
-  if (route === "#/plan-du-site") return <SiteMapPage />;
   if (isLegalPage) return <LegalPage key={route} page={legalPage} />;
   if (route === "#/profil")
     return (
