@@ -33,8 +33,86 @@ const initial = (city: string): MealDraft => ({
 });
 const formatMoney = (cents: number) =>
   (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+const languageNames: Record<string, string> = {
+  fr: "français",
+  en: "anglais",
+  ar: "arabe",
+  es: "espagnol",
+  it: "italien",
+  de: "allemand",
+};
 
-function MealPreview({ draft }: { draft: MealDraft }) {
+function MealLanguages({
+  value,
+  mobile,
+  onChange,
+}: {
+  value: string[];
+  mobile: boolean;
+  onChange: (languages: string[]) => void;
+}) {
+  const languages = splitTags(value.join(","));
+  return (
+    <div className="pm-create__languages">
+      <label>
+        <span>Langues parlées</span>
+        <input
+          name="languages"
+          list={mobile ? undefined : "meal-languages"}
+          pattern=".*[^\s,].*"
+          placeholder="Choisissez une option"
+          value={value.join(",")}
+          onChange={(event) => onChange(event.target.value.split(","))}
+          onBlur={() => onChange(languages)}
+          maxLength={500}
+          required
+        />
+        {!mobile && <small>Séparez les langues par des virgules.</small>}
+        <datalist id="meal-languages">
+          {suggestions.languages.map((label) => (
+            <option key={label} value={label} />
+          ))}
+        </datalist>
+      </label>
+
+      {mobile && (
+        <details>
+          <summary aria-label="Choisir les langues parlées" />
+          <p>
+            Choisissez vos langues ou saisissez-les en les séparant par des
+            virgules.
+          </p>
+          <div>
+            {suggestions.languages.map((label) => {
+              const language = label.toLowerCase();
+              const matches = (entry: string) =>
+                (languageNames[entry] || entry) === language;
+              const selected = languages.some(matches);
+              return (
+                <button
+                  type="button"
+                  key={language}
+                  aria-pressed={selected}
+                  onClick={() =>
+                    onChange(
+                      selected
+                        ? languages.filter((entry) => !matches(entry))
+                        : [...languages, language],
+                    )
+                  }
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function MealPreview({ draft, price }: { draft: MealDraft; price: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -48,9 +126,15 @@ function MealPreview({ draft }: { draft: MealDraft }) {
       </button>
       <dialog
         ref={dialog}
-        className="pm-dialog"
+        className="pm-dialog pm-create__experience"
         aria-labelledby="preview-title"
       >
+        <button
+          type="button"
+          className="pm-create__close"
+          aria-label="Fermer"
+          onClick={() => dialog.current?.close()}
+        />
         <h2 id="preview-title">{draft.title || "Aperçu de votre repas"}</h2>
         {draft.details.cover && <img src={draft.details.cover} alt="" />}
         <p>
@@ -66,20 +150,24 @@ function MealPreview({ draft }: { draft: MealDraft }) {
             {draft.time}
           </p>
         )}
-        <p>{draft.details.description}</p>
+        {draft.details.description && <p>{draft.details.description}</p>}
+        <strong>
+          {draft.capacity} {draft.capacity === 1 ? "place" : "places"} · {price}{" "}
+          par personne
+        </strong>
         <h3>Le menu</h3>
         {draft.details.menu.length === 0 && <p>Votre menu apparaîtra ici.</p>}
         {draft.details.menu.map((entry) => (
-          <div key={entry.id}>
-            <strong>{entry.title || courseLabels[entry.course]}</strong>
-            <p>{entry.description}</p>
-            {!!entry.diets?.length && <p>{entry.diets.join(" · ")}</p>}
-            {entry.allergens.length > 0 && (
-              <p>Allergènes : {entry.allergens.join(", ")}</p>
-            )}
+          <div className="pm-create__experience-item" key={entry.id}>
+            {entry.photo && <img src={entry.photo} alt="" />}
+            <div>
+              <small>{courseLabels[entry.course]}</small>
+              <strong>{entry.title || "Nom à compléter"}</strong>
+              {entry.description && <p>{entry.description}</p>}
+              <DishTags item={entry} />
+            </div>
           </div>
         ))}
-        <p>{formatMoney(draft.contributionCents)} par personne</p>
         <button
           type="button"
           className="pm-button pm-button--yellow"
@@ -90,6 +178,33 @@ function MealPreview({ draft }: { draft: MealDraft }) {
       </dialog>
     </>
   );
+}
+
+function DishTags({ item }: { item: Dish }) {
+  if (!item.diets?.length && !item.allergens.length) return null;
+  return (
+    <div className="pm-create__dish-tags">
+      {!!item.diets?.length && <p>Régimes · {item.diets.join(", ")}</p>}
+      {!!item.allergens.length && (
+        <p>Allergènes · {item.allergens.join(", ")}</p>
+      )}
+    </div>
+  );
+}
+
+function menuSlots(menu: Dish[], mobile: boolean) {
+  const slots: { course: Dish["course"]; item?: Dish }[] = [];
+  for (const course of Object.keys(courseLabels) as Dish["course"][]) {
+    const matches = menu.filter((item) => item.course === course);
+    if (!matches.length && menu.length < 6) slots.push({ course });
+    if (mobile) {
+      for (const item of matches) slots.push({ course, item });
+    }
+  }
+  if (!mobile) {
+    for (const item of menu) slots.push({ course: item.course, item });
+  }
+  return slots;
 }
 
 export function MealCreatePage({ draftId }: { draftId?: string }) {
@@ -139,6 +254,8 @@ function MealEditor({
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [saveAttempted, setSaveAttempted] = useState(false);
+  const [priceEmpty, setPriceEmpty] = useState(defaults?.priceCents == null);
+  const [savedLocation, setSavedLocation] = useState(false);
   const mobile = useMobile();
   const [editingDish, setEditingDish] = useState<Dish | null>(null);
   const [menuRequired, setMenuRequired] = useState(false);
@@ -156,6 +273,14 @@ function MealEditor({
   const [step, setStep] = useState(1);
   const commission = Math.round(draft.contributionCents * 0.15);
   const fullPrice = draft.contributionCents * draft.capacity;
+  const amount = (cents: number) =>
+    priceEmpty ? "En attente" : formatMoney(cents);
+  const commissionNote = (
+    <small>
+      Estimation pour une réservation de toute la table. La commission est
+      arrondie par réservation.
+    </small>
+  );
   useEffect(() => {
     if (!draftId && attempt === 0) return;
     let active = true;
@@ -171,7 +296,12 @@ function MealEditor({
             ...result.payload,
           });
           setRevision(result.revision);
+          setPriceEmpty(result.payload.contributionCents == null);
+          const location = result.payload.details?.address;
+          setSavedLocation(Boolean(location?.city && location.postalCode));
           setError("");
+          setSaved("");
+          setConsent(false);
         }
       })
       .catch((cause) => {
@@ -304,6 +434,7 @@ function MealEditor({
       }
       const payload = {
         ...draft,
+        contributionCents: priceEmpty ? undefined : draft.contributionCents,
         languages: splitTags(draft.languages.join(",")),
         themes: splitTags(draft.themes.join(",")),
         safeFor: splitTags(draft.safeFor.join(",")),
@@ -364,6 +495,8 @@ function MealEditor({
         invalid instanceof HTMLSelectElement ||
         invalid instanceof HTMLTextAreaElement
       ) {
+        const group = invalid.closest("details");
+        if (group) group.open = true;
         invalid.focus();
         invalid.reportValidity();
       } else {
@@ -414,6 +547,30 @@ function MealEditor({
       void save(true);
     }
   }
+  const canReload = revision > 0 || saveAttempted;
+  const saveDraft = (
+    <button
+      className="pm-button pm-button--outline"
+      type="button"
+      disabled={busy || photoTasks > 0 || pendingPublication !== null}
+      onClick={(event) => {
+        event.currentTarget.closest("details")?.removeAttribute("open");
+        void save();
+      }}
+    >
+      Enregistrer le brouillon
+    </button>
+  );
+  const reloadDraft = (
+    <button
+      className="pm-history__link"
+      type="button"
+      disabled={busy || photoTasks > 0 || pendingPublication !== null}
+      onClick={() => setAttempt((value) => value + 1)}
+    >
+      Recharger le brouillon enregistré
+    </button>
+  );
   return (
     <div className="app pm-inner-page">
       <HomeHeader accountRole="hote" />
@@ -560,7 +717,11 @@ function MealEditor({
                   />
                   <div>
                     <h3>Photo de couverture</h3>
-                    <p>Ajoutez la photo de couverture de la carte.</p>
+                    <p>
+                      {draft.details.cover
+                        ? "Cette photo apparaît sur votre carte."
+                        : "Ajoutez la photo de couverture de la carte."}
+                    </p>
                   </div>
                 </div>
               </section>
@@ -571,7 +732,7 @@ function MealEditor({
                 <p>
                   Choisissez le jour et l’heure auxquels votre repas aura lieu.
                 </p>
-                <div className="pm-create__row">
+                <div className="pm-create__row pm-create__date">
                   <label>
                     <span>Date</span>
                     <input
@@ -594,7 +755,7 @@ function MealEditor({
                   </label>
                 </div>
               </section>
-              <section className="pm-create__section">
+              <section className="pm-create__section pm-create__menu">
                 <h2 tabIndex={-1}>
                   <span>3</span> Le menu
                 </h2>
@@ -605,196 +766,202 @@ function MealEditor({
                 {menuRequired && !draft.details.menu.length && (
                   <p role="alert">Ajoutez au moins un plat à votre menu.</p>
                 )}
-                {draft.details.menu.length < 6 &&
-                  Object.entries(courseLabels)
-                    .filter(
-                      ([course]) =>
-                        !draft.details.menu.some(
-                          (item) => item.course === course,
-                        ),
-                    )
-                    .map(([course, label]) => (
-                      <div className="pm-create__course-slot" key={course}>
+                {menuSlots(draft.details.menu, mobile).map(
+                  ({ course, item }) => {
+                    const label = courseLabels[course];
+                    if (!item)
+                      return (
+                        <div className="pm-create__course-slot" key={course}>
+                          <PhotoInput
+                            label={`Photo ${label.toLocaleLowerCase("fr")}`}
+                            value={null}
+                            onChange={(photo) => {
+                              if (photo) addDish(course, photo);
+                            }}
+                            onBusyChange={photoBusy}
+                            icon="/ready/04c95.svg"
+                          />
+                          <div>
+                            <h3>
+                              {course === "drink"
+                                ? "Option supplémentaire"
+                                : label}
+                            </h3>
+                            <p>
+                              {course === "drink"
+                                ? "Ajoutez une boisson ou un autre plat."
+                                : `Ajoutez ${course === "starter" ? "une" : "un"} ${label.toLocaleLowerCase("fr")} à votre menu.`}
+                            </p>
+                          </div>
+                          <button
+                            disabled={photoTasks > 0}
+                            aria-haspopup={mobile ? "dialog" : undefined}
+                            className="pm-button pm-button--outline"
+                            type="button"
+                            onClick={() => addDish(course)}
+                            aria-label={
+                              course === "drink"
+                                ? "Ajouter une boisson ou un autre plat"
+                                : `Ajouter ${label.toLocaleLowerCase("fr")}`
+                            }
+                          >
+                            <span className="pm-create__add-label">
+                              Ajouter
+                            </span>
+                            <span className="pm-create__course-label">
+                              {course === "drink" ? "Autre" : label}
+                            </span>
+                            <img src="/ready/2ea4d.svg" alt="" />
+                          </button>
+                        </div>
+                      );
+                    const index = draft.details.menu.indexOf(item);
+                    return mobile ? (
+                      <div
+                        className="pm-create__dish pm-create__course-slot"
+                        key={item.id}
+                        id={"dish-" + item.id}
+                      >
                         <PhotoInput
-                          label={`Photo ${label.toLocaleLowerCase("fr")}`}
-                          value={null}
-                          onChange={(photo) => {
-                            if (photo) addDish(course as Dish["course"], photo);
-                          }}
+                          label={"Photo du plat " + (index + 1)}
+                          value={item.photo}
+                          onChange={(photo) => updateDish(item.id, { photo })}
                           onBusyChange={photoBusy}
                           icon="/ready/04c95.svg"
                         />
                         <div>
-                          <h3>
-                            {course === "drink"
-                              ? "Option supplémentaire"
-                              : label}
-                          </h3>
-                          <p>
-                            {course === "drink"
-                              ? "Ajoutez une boisson ou un autre plat."
-                              : `Ajoutez ${course === "starter" ? "une" : "un"} ${label.toLocaleLowerCase("fr")} à votre menu.`}
-                          </p>
-                        </div>
-                        <button
-                          disabled={photoTasks > 0}
-                          aria-haspopup={mobile ? "dialog" : undefined}
-                          className="pm-button pm-button--outline"
-                          type="button"
-                          onClick={() => addDish(course as Dish["course"])}
-                          aria-label={
-                            course === "drink"
-                              ? "Ajouter une boisson ou un autre plat"
-                              : `Ajouter ${label.toLocaleLowerCase("fr")}`
-                          }
-                        >
-                          <span className="pm-create__add-label">Ajouter</span>
-                          <span className="pm-create__course-label">
-                            {course === "drink" ? "Autre" : label}
-                          </span>
-                          <img src="/ready/2ea4d.svg" alt="" />
-                        </button>
-                      </div>
-                    ))}
-                {draft.details.menu.map((item, index) =>
-                  mobile ? (
-                    <div
-                      className="pm-create__dish pm-create__course-slot"
-                      key={item.id}
-                      id={"dish-" + item.id}
-                    >
-                      <PhotoInput
-                        label={"Photo du plat " + (index + 1)}
-                        value={item.photo}
-                        onChange={(photo) => updateDish(item.id, { photo })}
-                        onBusyChange={photoBusy}
-                        icon="/ready/04c95.svg"
-                      />
-                      <div>
-                        <h3>{courseLabels[item.course]}</h3>
-                        <p>{item.title || "Nom à compléter"}</p>
-                        <button
-                          type="button"
-                          className="pm-history__link"
-                          onClick={() => removeDish(item)}
-                          aria-label={
-                            "Retirer " +
-                            (item.title || courseLabels[item.course])
-                          }
-                        >
-                          Retirer
-                        </button>
-                      </div>
-                      <button
-                        className="pm-button pm-button--outline"
-                        type="button"
-                        aria-haspopup="dialog"
-                        disabled={photoTasks > 0}
-                        onClick={() => setEditingDish(item)}
-                      >
-                        Modifier le plat
-                      </button>
-                    </div>
-                  ) : (
-                    <div
-                      className="pm-create__dish"
-                      key={item.id}
-                      id={`dish-${item.id}`}
-                    >
-                      <div className="pm-create__row">
-                        <label>
-                          Service
-                          <select
-                            value={item.course}
-                            onChange={(event) =>
-                              updateDish(item.id, {
-                                course: event.target.value as Dish["course"],
-                              })
+                          <h3>{courseLabels[item.course]}</h3>
+                          <p>{item.title || "Nom à compléter"}</p>
+                          <DishTags item={item} />
+                          <button
+                            type="button"
+                            className="pm-history__link"
+                            disabled={photoTasks > 0}
+                            onClick={() => removeDish(item)}
+                            aria-label={
+                              "Retirer " +
+                              (item.title || courseLabels[item.course])
                             }
                           >
-                            {Object.entries(courseLabels).map(
-                              ([value, label]) => (
-                                <option key={value} value={value}>
-                                  {label}
-                                </option>
-                              ),
-                            )}
-                          </select>
-                        </label>
+                            Retirer
+                          </button>
+                        </div>
+                        <button
+                          className="pm-button pm-button--outline"
+                          type="button"
+                          aria-haspopup="dialog"
+                          disabled={photoTasks > 0}
+                          onClick={() => setEditingDish(item)}
+                          aria-label={`Modifier le plat ${item.title || courseLabels[item.course]}`}
+                        >
+                          Modifier le plat
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        className="pm-create__dish"
+                        key={item.id}
+                        id={`dish-${item.id}`}
+                      >
+                        <div className="pm-create__row">
+                          <label>
+                            Service
+                            <select
+                              value={item.course}
+                              onChange={(event) =>
+                                updateDish(item.id, {
+                                  course: event.target.value as Dish["course"],
+                                })
+                              }
+                            >
+                              {Object.entries(courseLabels).map(
+                                ([value, label]) => (
+                                  <option key={value} value={value}>
+                                    {label}
+                                  </option>
+                                ),
+                              )}
+                            </select>
+                          </label>
+                          <label>
+                            <span>Nom du plat</span>
+                            <input
+                              value={item.title}
+                              onChange={(event) =>
+                                updateDish(item.id, {
+                                  title: event.target.value,
+                                })
+                              }
+                              required
+                              maxLength={120}
+                            />
+                          </label>
+                        </div>
                         <label>
-                          <span>Nom du plat</span>
-                          <input
-                            value={item.title}
+                          Description du plat
+                          <textarea
+                            value={item.description}
                             onChange={(event) =>
-                              updateDish(item.id, { title: event.target.value })
+                              updateDish(item.id, {
+                                description: event.target.value,
+                              })
                             }
-                            required
-                            maxLength={120}
+                            maxLength={500}
                           />
                         </label>
+                        <label>
+                          Régimes du plat (séparés par des virgules)
+                          <input
+                            value={item.diets?.join(",") || ""}
+                            onChange={(event) =>
+                              updateDish(item.id, {
+                                diets: event.target.value.split(","),
+                              })
+                            }
+                            maxLength={500}
+                          />
+                        </label>
+                        <label>
+                          Allergènes (séparés par des virgules)
+                          <input
+                            value={item.allergens.join(",")}
+                            onChange={(event) =>
+                              updateDish(item.id, {
+                                allergens: event.target.value.split(","),
+                              })
+                            }
+                            onBlur={() =>
+                              updateDish(item.id, {
+                                allergens: splitTags(item.allergens.join(",")),
+                              })
+                            }
+                            maxLength={500}
+                          />
+                        </label>
+                        <PhotoInput
+                          label={`Photo du plat ${index + 1}`}
+                          value={item.photo}
+                          onChange={(value) =>
+                            updateDish(item.id, { photo: value })
+                          }
+                          onBusyChange={photoBusy}
+                        />
+                        <button
+                          className="pm-history__link"
+                          type="button"
+                          onClick={() => removeDish(item)}
+                        >
+                          Retirer ce plat
+                        </button>
                       </div>
-                      <label>
-                        Description du plat
-                        <textarea
-                          value={item.description}
-                          onChange={(event) =>
-                            updateDish(item.id, {
-                              description: event.target.value,
-                            })
-                          }
-                          maxLength={500}
-                        />
-                      </label>
-                      <label>
-                        Régimes du plat (séparés par des virgules)
-                        <input
-                          value={item.diets?.join(",") || ""}
-                          onChange={(event) =>
-                            updateDish(item.id, {
-                              diets: event.target.value.split(","),
-                            })
-                          }
-                          maxLength={500}
-                        />
-                      </label>
-                      <label>
-                        Allergènes (séparés par des virgules)
-                        <input
-                          value={item.allergens.join(",")}
-                          onChange={(event) =>
-                            updateDish(item.id, {
-                              allergens: event.target.value.split(","),
-                            })
-                          }
-                          onBlur={() =>
-                            updateDish(item.id, {
-                              allergens: splitTags(item.allergens.join(",")),
-                            })
-                          }
-                          maxLength={500}
-                        />
-                      </label>
-                      <PhotoInput
-                        label={`Photo du plat ${index + 1}`}
-                        value={item.photo}
-                        onChange={(value) =>
-                          updateDish(item.id, { photo: value })
-                        }
-                        onBusyChange={photoBusy}
-                      />
-                      <button
-                        className="pm-history__link"
-                        type="button"
-                        onClick={() => removeDish(item)}
-                      >
-                        Retirer ce plat
-                      </button>
-                    </div>
-                  ),
+                    );
+                  },
                 )}
                 {draft.details.menu.length < 6 && (
                   <button
-                    className="pm-button pm-button--outline"
+                    className="pm-button pm-button--outline pm-create__add-dish"
+                    disabled={photoTasks > 0}
+                    aria-haspopup={mobile ? "dialog" : undefined}
                     type="button"
                     onClick={() =>
                       addDish(
@@ -839,44 +1006,48 @@ function MealEditor({
                       max={1000}
                       step="0.01"
                       required
-                      value={draft.contributionCents / 100}
-                      onChange={(event) =>
+                      placeholder="XX €"
+                      value={priceEmpty ? "" : draft.contributionCents / 100}
+                      onChange={(event) => {
+                        setPriceEmpty(event.target.value === "");
                         change(
                           "contributionCents",
                           Math.round(Number(event.target.value) * 100),
-                        )
-                      }
+                        );
+                      }}
                     />
                   </label>
                 </div>
                 <div className="pm-create__fees">
-                  <h3>Détail de la commission</h3>
+                  {mobile ? (
+                    <details>
+                      <summary>Détail de la commission</summary>
+                      {commissionNote}
+                    </details>
+                  ) : (
+                    <h3>Détail de la commission</h3>
+                  )}
                   <dl>
                     <div>
                       <dt>Prix affiché par invité</dt>
-                      <dd>{formatMoney(draft.contributionCents)}</dd>
+                      <dd>{amount(draft.contributionCents)}</dd>
                     </div>
                     <div>
                       <dt>Commission PlateMate (15 %)</dt>
-                      <dd>{formatMoney(commission)}</dd>
+                      <dd>{amount(commission)}</dd>
                     </div>
                     <div>
                       <dt>Vous recevez par invité</dt>
-                      <dd>
-                        {formatMoney(draft.contributionCents - commission)}
-                      </dd>
+                      <dd>{amount(draft.contributionCents - commission)}</dd>
                     </div>
                     <div>
                       <dt>À capacité complète ({draft.capacity} pers.)</dt>
                       <dd>
-                        {formatMoney(fullPrice - Math.round(fullPrice * 0.15))}
+                        {amount(fullPrice - Math.round(fullPrice * 0.15))}
                       </dd>
                     </div>
                   </dl>
-                  <small>
-                    Estimation pour une réservation de toute la table. La
-                    commission est arrondie par réservation.
-                  </small>
+                  {!mobile && commissionNote}
                 </div>
               </section>
               <section className="pm-create__section">
@@ -887,43 +1058,65 @@ function MealEditor({
                   L’adresse exacte est visible uniquement après confirmation de
                   la réservation.
                 </p>
-                <label>
-                  <span>Adresse</span>
-                  <input
-                    name="street"
-                    placeholder="Adresse"
-                    autoComplete="street-address"
-                    value={draft.details.address?.street || ""}
-                    onChange={(event) => address("street", event.target.value)}
-                    maxLength={200}
-                    required
-                  />
-                </label>
-                <div className="pm-create__row pm-create__postcode">
+                <div className="pm-create__address">
                   <label>
-                    <span>Code postal</span>
+                    <span>Adresse</span>
                     <input
-                      name="postalCode"
-                      autoComplete="postal-code"
-                      value={draft.details.address?.postalCode || ""}
+                      name="street"
+                      placeholder="Adresse"
+                      autoComplete="street-address"
+                      value={draft.details.address?.street || ""}
                       onChange={(event) =>
-                        address("postalCode", event.target.value)
+                        address("street", event.target.value)
                       }
-                      maxLength={20}
+                      maxLength={200}
                       required
                     />
                   </label>
-                  <label>
-                    <span>Ville</span>
-                    <input
-                      name="city"
-                      autoComplete="address-level2"
-                      value={draft.details.address?.city || ""}
-                      onChange={(event) => address("city", event.target.value)}
-                      maxLength={80}
-                      required
-                    />
-                  </label>
+                  <details
+                    className="pm-create__location"
+                    open={!mobile || !savedLocation}
+                  >
+                    <summary>
+                      {[
+                        draft.details.address?.postalCode,
+                        draft.details.address?.city,
+                      ]
+                        .filter(Boolean)
+                        .join(" ") || "Code postal et ville"}
+                      <span className="pm-sr-only">
+                        Modifier le code postal et la ville
+                      </span>
+                    </summary>
+                    <div className="pm-create__row pm-create__postcode">
+                      <label>
+                        <span>Code postal</span>
+                        <input
+                          name="postalCode"
+                          autoComplete="postal-code"
+                          value={draft.details.address?.postalCode || ""}
+                          onChange={(event) =>
+                            address("postalCode", event.target.value)
+                          }
+                          maxLength={20}
+                          required
+                        />
+                      </label>
+                      <label>
+                        <span>Ville</span>
+                        <input
+                          name="city"
+                          autoComplete="address-level2"
+                          value={draft.details.address?.city || ""}
+                          onChange={(event) =>
+                            address("city", event.target.value)
+                          }
+                          maxLength={80}
+                          required
+                        />
+                      </label>
+                    </div>
+                  </details>
                 </div>
                 <label>
                   Informations d’accès
@@ -944,7 +1137,9 @@ function MealEditor({
                       ["smoking", "Fumeur accepté"],
                       [
                         "accessible",
-                        "Accessible aux personnes à mobilité réduite",
+                        mobile
+                          ? "Accès PMR"
+                          : "Accessible aux personnes à mobilité réduite",
                       ],
                     ] as const
                   ).map(([value, label]) => (
@@ -967,29 +1162,11 @@ function MealEditor({
                     </label>
                   ))}
                 </fieldset>
-                <label>
-                  <span>Langues parlées</span>
-                  <input
-                    name="languages"
-                    list="meal-languages"
-                    placeholder="Choisissez une langue"
-                    value={draft.languages.join(",")}
-                    onChange={(event) =>
-                      change("languages", event.target.value.split(","))
-                    }
-                    onBlur={() =>
-                      change("languages", splitTags(draft.languages.join(",")))
-                    }
-                    maxLength={500}
-                    required
-                  />
-                  <small>Séparez les langues par des virgules.</small>
-                  <datalist id="meal-languages">
-                    {suggestions.languages.map((label) => (
-                      <option key={label} value={label} />
-                    ))}
-                  </datalist>
-                </label>
+                <MealLanguages
+                  value={draft.languages}
+                  mobile={mobile}
+                  onChange={(languages) => change("languages", languages)}
+                />
                 <details className="pm-create__more">
                   <summary>Régimes, allergènes et centres d’intérêt</summary>
                   <label>
@@ -1050,47 +1227,63 @@ function MealEditor({
                   </label>
                 </details>
               </section>
-              <div className="pm-create__step-nav">
-                {step === 1 ? (
-                  <a
-                    className="pm-button pm-button--outline"
-                    href="#/mes-repas/hote"
-                    aria-label="Retour à mes repas"
-                  >
-                    <img src="/ready/b64e3.svg" alt="" />
-                    Retour
-                  </a>
-                ) : (
-                  <button
-                    className="pm-button pm-button--outline"
-                    type="button"
-                    onClick={(event) => {
-                      if (event.currentTarget.form)
-                        showStep(event.currentTarget.form, step - 1);
-                    }}
-                  >
-                    <img src="/ready/b64e3.svg" alt="" />
-                    Retour
-                  </button>
-                )}
-                {step < 5 && (
-                  <button
-                    className="pm-button pm-button--yellow"
-                    type="button"
-                    onClick={(event) => {
-                      if (event.currentTarget.form)
-                        advance(event.currentTarget.form);
-                    }}
-                  >
-                    Continuer
-                    <img src="/ready/eb2be.svg" alt="" />
-                  </button>
-                )}
-              </div>
             </fieldset>
+            <div className="pm-create__step-nav">
+              {step === 1 ? (
+                <a
+                  className="pm-button pm-button--outline"
+                  href="#/mes-repas/hote"
+                  aria-label="Retour à mes repas"
+                >
+                  <img src="/ready/b64e3.svg" alt="" />
+                  Retour
+                </a>
+              ) : (
+                <button
+                  disabled={busy || pendingPublication !== null}
+                  className="pm-button pm-button--outline"
+                  type="button"
+                  aria-label="Retour"
+                  onClick={(event) => {
+                    if (event.currentTarget.form)
+                      showStep(event.currentTarget.form, step - 1);
+                  }}
+                >
+                  <img src="/ready/b64e3.svg" alt="" />
+                  Retour
+                </button>
+              )}
+              {step < 5 && (
+                <button
+                  disabled={busy || pendingPublication !== null}
+                  className="pm-button pm-button--yellow"
+                  type="button"
+                  onClick={(event) => {
+                    if (event.currentTarget.form)
+                      advance(event.currentTarget.form);
+                  }}
+                >
+                  Continuer
+                  <img src="/ready/eb2be.svg" alt="" />
+                </button>
+              )}
+            </div>
             <aside className="pm-create__preview">
-              <div className="pm-create__preview-card">
+              <div
+                className="pm-create__preview-card"
+                data-long-title={draft.title.length > 14}
+              >
                 <p>Aperçu</p>
+                {mobile &&
+                  (canReload ? (
+                    <details className="pm-create__draft">
+                      <summary>Mon brouillon</summary>
+                      {step < 5 && saveDraft}
+                      {reloadDraft}
+                    </details>
+                  ) : (
+                    step < 5 && saveDraft
+                  ))}
                 <TableCard
                   preview
                   host={session.profile?.firstName || "Vous"}
@@ -1111,7 +1304,14 @@ function MealEditor({
                         <span key={interest}>{interest}</span>
                       ))}
                   </span>
-                  <MealPreview draft={draft} />
+                  <MealPreview
+                    draft={draft}
+                    price={
+                      priceEmpty
+                        ? "Prix à définir"
+                        : formatMoney(draft.contributionCents)
+                    }
+                  />
                 </div>
               </div>
               <div className="pm-create__policy">
@@ -1152,28 +1352,10 @@ function MealEditor({
                       ? "Réessayer la publication"
                       : "Publier le repas"}
                 </button>
-                <button
-                  className="pm-button pm-button--outline"
-                  type="button"
-                  disabled={
-                    busy || photoTasks > 0 || pendingPublication !== null
-                  }
-                  onClick={() => void save()}
-                >
-                  Enregistrer le brouillon
-                </button>
+                {(!mobile || step === 5) && saveDraft}
               </div>
               {saved && <p role="status">{saved}</p>}
-              {(revision > 0 || saveAttempted) && (
-                <button
-                  className="pm-history__link"
-                  type="button"
-                  disabled={busy || pendingPublication !== null}
-                  onClick={() => setAttempt((value) => value + 1)}
-                >
-                  Recharger le brouillon enregistré
-                </button>
-              )}
+              {canReload && !mobile && reloadDraft}
             </aside>
             {error && (
               <p className="pm-create__error" role="alert">

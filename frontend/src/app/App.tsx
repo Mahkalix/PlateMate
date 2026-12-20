@@ -12,12 +12,12 @@ import { WalletPage } from "./pages/WalletPage";
 import { MealCreatePage } from "./pages/MealCreatePage";
 import { AfterMealPage } from "./pages/AfterMealPage";
 import { LegalPage, legalTitles } from "./pages/LegalPage";
+import { Experience } from "./pages/Experience";
 import {
   ConnectedProfile,
   ConnectedExplorer,
   ConnectedLogin,
   ConnectedMeals,
-  Experience,
 } from "./pages/ConnectedPages";
 
 export function App() {

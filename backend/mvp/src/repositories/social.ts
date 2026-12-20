@@ -119,7 +119,13 @@ export class SocialRepository {
     if (!result.rowCount)
       throw new AuthError(409, "financial_operation_pending");
   }
-  async reviews(subject: string, sort: string, limit: number, offset: number) {
+  async reviews(
+    subject: string,
+    sort: string,
+    limit: number,
+    offset: number,
+    role?: "host",
+  ) {
     if (
       !(
         await this.db.query("SELECT 1 FROM profiles WHERE user_id=$1", [
@@ -133,10 +139,13 @@ export class SocialRepository {
         `
       SELECT p.details->>'firstName' AS "authorFirstName",r.rating,r.comment,r.created_at AS "createdAt"
       FROM reviews r JOIN profiles p ON p.user_id=r.author_id WHERE r.subject_id=$1
+        AND (NOT $5::boolean OR EXISTS (
+          SELECT 1 FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id
+          WHERE b.id=r.booking_id AND b.status='completed' AND b.guest_id=r.author_id AND c.host_id=$1))
       ORDER BY CASE WHEN $2='highest' THEN r.rating END DESC,
         CASE WHEN $2='lowest' THEN r.rating END ASC,
         r.created_at DESC NULLS LAST,r.booking_id,r.author_id LIMIT $3 OFFSET $4`,
-        [subject, sort, limit, offset],
+        [subject, sort, limit, offset, role === "host"],
       )
     ).rows;
   }

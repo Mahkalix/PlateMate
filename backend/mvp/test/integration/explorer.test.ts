@@ -172,9 +172,12 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
   expect(detail.commonInterests).toEqual(["jazz"]);
   expect(detail).toMatchObject({
     guestsWelcomed: 0,
+    mealsHosted: 0,
+    supportedDiets: ["vegan"],
     reviewCount: 0,
     averageRating: null,
   });
+  expect(detail.reviewAverages).toEqual({});
   expect(JSON.stringify(detail)).not.toContain("arachide");
   await get({ limit: 0 }).expect(422);
   await pool.query(
@@ -190,4 +193,102 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
   expect(
     (await get({ language: "fr", diet: "vegan" }).expect(200)).body.total,
   ).toBe(0);
+});
+
+it("reports only host reviews across meals and counts each completed slot once", async () => {
+  const api = client();
+  async function account(email: string) {
+    const { id, access } = await signedIn(api, email);
+    const auth = "Bearer " + access;
+    await api
+      .put("/me/profile")
+      .set("Authorization", auth)
+      .send(profile)
+      .expect(200);
+    return { id, auth };
+  }
+  const host = await account("host@example.org");
+  const guest = await account("guest@example.org");
+  const other = await account("other@example.org");
+  await pool.query("INSERT INTO host_profiles(user_id) VALUES ($1), ($2)", [
+    host.id,
+    guest.id,
+  ]);
+  const { rows: meals } = await pool.query(
+    `INSERT INTO contexts(host_id,title,kind,ambience,safe_for,supported_diets) VALUES
+      ($1,'Brunch','brunch','calme','{arachide}','{vegan}'),
+      ($1,'Souper','dîner','calme','{arachide}','{}'),
+      ($2,'Déjeuner','déjeuner','calme','{arachide}','{}') RETURNING id`,
+    [host.id, guest.id],
+  );
+  const { rows: slots } = await pool.query(
+    `INSERT INTO context_slots(context_id,starts_at,capacity) VALUES
+      ($1,now()-interval '4 days',4), ($2,now()-interval '3 days',4),
+      ($3,now()-interval '2 days',4) RETURNING id`,
+    meals.map((m) => m.id),
+  );
+  const { rows: bookings } = await pool.query(
+    `INSERT INTO bookings(slot_id,guest_id,party_size,status) VALUES
+      ($1,$4,2,'completed'), ($1,$5,1,'completed'), ($2,$5,1,'completed'),
+      ($2,$4,2,'completed'), ($3,$6,1,'completed') RETURNING id`,
+    [...slots.map((s) => s.id), guest.id, other.id, host.id],
+  );
+  await pool.query(
+    `INSERT INTO reviews(booking_id,author_id,subject_id,rating,comment,details) VALUES
+      ($1,$5,$7,5,'Premier','{"cuisine":5,"welcome":4,"tags":["test"]}'),
+      ($2,$6,$7,4,'Deuxième','{}'),
+      ($3,$6,$7,3,'Troisième','{"cuisine":4,"accuracy":3}'),
+      ($4,$5,$7,1,'En tant qu’invité','{"ambience":1}')`,
+    [
+      bookings[0].id,
+      bookings[1].id,
+      bookings[2].id,
+      bookings[4].id,
+      guest.id,
+      other.id,
+      host.id,
+    ],
+  );
+  const get = (path: string) =>
+    api.get(path).set("Authorization", guest.auth).expect(200);
+  const path = `/profiles/${host.id}`;
+  const detail = (await get(`${path}/contexts/${meals[0].id}`)).body;
+  expect(detail).toMatchObject({
+    guestsWelcomed: 6,
+    mealsHosted: 2,
+    supportedDiets: ["vegan"],
+    averageRating: 4,
+    reviewCount: 3,
+  });
+  expect(detail.reviewAverages).toEqual({
+    cuisine: 4.5,
+    welcome: 4,
+    accuracy: 3,
+  });
+  expect(detail).not.toHaveProperty("lastName");
+  expect(detail).not.toHaveProperty("address");
+  const summary = await api
+    .get("/me/account-summary")
+    .set("Authorization", host.auth)
+    .expect(200);
+  expect(summary.body).toMatchObject({
+    averageRating: detail.averageRating,
+    mealsHosted: detail.mealsHosted,
+  });
+  expect((await get("/me/meals?view=guest")).body.sections.past).toMatchObject([
+    { hostId: host.id, hostRating: detail.averageRating },
+    { hostId: host.id, hostRating: detail.averageRating },
+  ]);
+  expect((await get("/explorer")).body.items).toMatchObject([
+    { reviewCount: 3, averageRating: 4 },
+    { reviewCount: 3, averageRating: 4 },
+  ]);
+  expect((await get(`${path}/reviews`)).body.items).toHaveLength(4);
+  const reviews = (await get(`${path}/reviews?role=host&sort=lowest&limit=2`))
+    .body;
+  expect(reviews.items).toMatchObject([{ rating: 3 }, { rating: 4 }]);
+  expect(reviews.nextOffset).toBe(2);
+  expect(
+    (await get(`${path}/reviews?role=host&sort=lowest&offset=2`)).body.items,
+  ).toMatchObject([{ rating: 5 }]);
 });

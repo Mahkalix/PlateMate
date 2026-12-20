@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="button/open-book">
+<path id="Vector" d="M10 17.5V5.83333C10 4.91286 10.7462 4.16667 11.6667 4.16667H17.8333C18.1095 4.16667 18.3333 4.39052 18.3333 4.66667V15.5952" stroke-width="1.25" stroke-linecap="round" stroke="#FAF4D4"/>
+<path id="Vector_2" d="M10 17.5V5.83333C10 4.91286 9.25381 4.16667 8.33333 4.16667H2.16667C1.89052 4.16667 1.66667 4.39052 1.66667 4.66667V15.5952" stroke-width="1.25" stroke-linecap="round" stroke="#FAF4D4"/>
+<path id="Vector_3" d="M11.6667 15.8333L18.3333 15.8333" stroke-width="1.25" stroke-linecap="round" stroke="#FAF4D4"/>
+<path id="Vector_4" d="M8.33333 15.8333L1.66667 15.8333" stroke-width="1.25" stroke-linecap="round" stroke="#FAF4D4"/>
+<path id="Vector_5" d="M10 17.5C10 16.5795 10.7462 15.8333 11.6667 15.8333" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" stroke="#FAF4D4"/>
+<path id="Vector_6" d="M10 17.5C10 16.5795 9.25381 15.8333 8.33333 15.8333" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" stroke="#FAF4D4"/>
+</g>
+</svg>

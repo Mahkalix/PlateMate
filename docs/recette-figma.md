@@ -48,7 +48,7 @@ Les 14 cadres mobiles prêts pour le développement ont été comparés à 393 p
 | Après le repas (invité) | `1226:8092`, `1227:1781`, `1227:1784`, `1227:1787` |
 | Après le repas (hôte) | `1230:8755` |
 
-La création de repas affiche une étape à la fois sur mobile. Les captures `creation-mobile-393-step-1` à `-5` utilisent un brouillon rechargé. La suite vérifie les champs requis, le retour arrière, l’aperçu, le montant de la commission et la reprise de publication après erreur. L’ajout et la modification dans la fenêtre `creation-dish-393` isolent les changements jusqu’à validation. Les régimes et allergènes du plat restent distincts des critères du repas entier.
+La création de repas affiche une étape à la fois sur mobile. Les captures `creation-mobile-393-step-1` à `-5` utilisent un brouillon rechargé. La suite vérifie les champs requis, le retour arrière, l’aperçu, le montant de la commission et la reprise de publication après erreur. L’ajout et la modification dans la fenêtre `creation-dish-393` isolent les changements jusqu’à validation. Les régimes et allergènes du plat restent distincts des critères du repas entier. Le volet des options conserve la description, la photo, le choix du service et les valeurs personnalisées. La dernière étape permet de modifier le code postal et la ville. Si l’un des deux manque, les champs sont visibles immédiatement.
 
 Les captures `aftermeal-mobile-393-step-1` à `-4` couvrent confirmation, notes, avis et pourboire. Le test vérifie la conservation des réponses, le signalement et l’envoi à la dernière étape. Le récapitulatif hôte est contrôlé séparément.
 
@@ -56,9 +56,17 @@ Les captures `aftermeal-mobile-393-step-1` à `-4` couvrent confirmation, notes,
 
 Le [cadre Connexion](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=516-2813) affiche Google et Apple. Le MVP délègue le formulaire d'inscription et de connexion à Auth0 Universal Login et utilise la connexion par adresse e-mail. Voir [Décisions produit](decisions.md#arbitrages-du-mvp).
 
-## Profils mobiles
+## Profils invité et hôte
 
-Sur le profil hôte, la carte « Ma table » affiche les données enregistrées. Le bouton de modification ouvre les champs et reprend le focus après sauvegarde. Les préférences d’invité restent accessibles dans un volet. Le taux de complétion de la maquette n’est pas reproduit, car le calcul du serveur repose sur six champs déjà obligatoires.
+Sur mobile, le profil invité regroupe les hôtes rencontrés et les cuisines découvertes. Le nombre de repas et la date d’inscription figurent sous le nom. Le badge dépend du statut de vérification renvoyé par le serveur. Le crayon ouvre les champs de localisation ou les réglages de consentement de la section choisie. Seuls les centres d’intérêt sélectionnés pour le profil public sont partagés.
+
+Sur ordinateur et mobile, la carte « Ma table » résume les données enregistrées. La modification redonne le focus au crayon après enregistrement ou annulation. Les préférences d’invité restent accessibles dans un volet. La jauge de l’hôte reprend le calcul du serveur (prénom, nom, ville, langues, ambiances et centres d’intérêt). Elle indique 100 % pour tout profil qui remplit ces six champs obligatoires, indépendamment de la vérification d’identité.
+
+## Menu et réservation
+
+Le ticket apparaît après le menu sur mobile et à côté sur ordinateur. Les dates suivent le fuseau de Paris. Le total est le prix par personne multiplié par le nombre d’invités. La référence du repas laisse place au numéro de demande après l’envoi. Les moyennes et les avis affichés sur la fiche concernent uniquement les repas organisés en tant qu’hôte. La même règle s’applique à la note du profil et de la réservation dans « Mes repas ». Un critère sans note ne produit aucune moyenne.
+
+La suite navigateur avec API simulée contrôle le changement de date, la capacité, le calcul du prix, le tri et la pagination des avis, la récupération après erreur et le blocage d’un second envoi. Si un créneau se remplit pendant la saisie, le bouton d’actualisation permet de recharger les places disponibles. Les tests d’intégration vérifient séparément les avis et les statistiques dans PostgreSQL.
 
 ## À propos
 

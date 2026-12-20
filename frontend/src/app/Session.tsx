@@ -9,11 +9,16 @@ import { api, clearSession, errorMessage, refreshSession } from "./api";
 import type { Profile } from "./profile";
 import { clearHostIntent } from "./navigation";
 
+export type SavedProfile = {
+  profile: Profile;
+  badges?: { completeness: number; isVerified?: boolean };
+};
 type User = { id: string; email: string };
 const Context = createContext<{
   user: User | null;
   profile: Profile | null;
-  setProfile: (profile: Profile) => void;
+  badges?: SavedProfile["badges"];
+  setProfile: (profile: Profile, badges?: SavedProfile["badges"]) => void;
   draftName: string;
   setDraftName: (name: string) => void;
   loading: boolean;
@@ -25,6 +30,7 @@ export const useSession = () => useContext(Context);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [badges, setBadges] = useState<SavedProfile["badges"]>();
   const [draftName, setDraftName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -35,6 +41,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (active) {
         setUser(null);
         setProfile(null);
+        setBadges(undefined);
         setDraftName("");
       }
     };
@@ -45,11 +52,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const next = (await refreshSession()) ? await api<User>("/me") : null;
         const owner = next
-          ? await api<{ profile: Profile | null }>("/me/profile")
+          ? await api<{
+              profile: Profile | null;
+              badges?: SavedProfile["badges"];
+            }>("/me/profile")
           : null;
         if (active) {
           setUser(next);
           setProfile(owner?.profile ?? null);
+          setBadges(owner?.badges);
         }
       } catch (e) {
         if (active) setError(errorMessage(e));
@@ -73,7 +84,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         profile,
-        setProfile,
+        badges,
+        setProfile: (value, badges) => {
+          setProfile(value);
+          if (badges) setBadges((current) => ({ ...current, ...badges }));
+        },
         draftName,
         setDraftName,
         loading,

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { HomeHeader } from "../sections/HomeHeader";
 import { HomeFooter } from "../sections/HomeFooter";
 import { PreferenceChoices } from "../components/PreferenceChoices";
-import { useSession } from "../Session";
+import { useSession, type SavedProfile } from "../Session";
 import { api, json, errorMessage } from "../api";
 import { emptyProfile, suggestions, type Profile } from "../profile";
 import { hasHostIntent, clearHostIntent } from "../navigation";
@@ -79,11 +79,8 @@ export function ProfileWizard() {
     }
     setBusy(true);
     try {
-      const saved = await api<{ profile: Profile }>(
-        "/me/profile",
-        json("PUT", values),
-      );
-      session.setProfile(saved.profile);
+      const saved = await api<SavedProfile>("/me/profile", json("PUT", values));
+      session.setProfile(saved.profile, saved.badges);
       session.setDraftName("");
       setStep(4);
     } catch (e) {

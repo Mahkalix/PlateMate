@@ -18,17 +18,20 @@ const allergens = [
   "Lupin",
   "Sulfites",
 ];
+const diets = ["Végétarien", "Végan", "Sans gluten"];
 
 function DishTags({
   title,
   options,
   values,
   onChange,
+  hint,
 }: {
   title: string;
   options: string[];
   values: string[];
   onChange: (values: string[]) => void;
+  hint?: string;
 }) {
   const tags = splitTags(values.join(","));
   return (
@@ -36,6 +39,7 @@ function DishTags({
       <legend>
         {title} <small>(facultatif)</small>
       </legend>
+      {hint && <p>{hint}</p>}
       <div>
         {options.map((label) => {
           const value = label.toLowerCase();
@@ -77,11 +81,18 @@ export function DishDialog({
   const title = useRef<HTMLInputElement>(null);
   const [dish, setDish] = useState(item);
   const [busy, setBusy] = useState(false);
-  const tags = splitTags(dish.allergens.join(","));
-  const invalidTags = tags.length > 24 || tags.some((tag) => tag.length > 80);
-  const customAllergens = item.allergens.some(
-    (tag) => !allergens.some((label) => label.toLowerCase() === tag),
+  const dishAllergens = splitTags(dish.allergens.join(","));
+  const dishDiets = splitTags(dish.diets?.join(",") || "");
+  const invalidTags = [dishAllergens, dishDiets].some(
+    (tags) => tags.length > 24 || tags.some((tag) => tag.length > 80),
   );
+  const customTags =
+    item.allergens.some(
+      (tag) => !allergens.some((label) => label.toLowerCase() === tag),
+    ) ||
+    item.diets?.some(
+      (tag) => !diets.some((label) => label.toLowerCase() === tag),
+    );
   useEffect(() => {
     dialog.current?.showModal();
     title.current?.focus();
@@ -99,7 +110,12 @@ export function DishDialog({
           if (busy) return;
           if (invalidTags) return;
           dialog.current?.close();
-          onSave({ ...dish, title: dish.title.trim(), allergens: tags });
+          onSave({
+            ...dish,
+            title: dish.title.trim(),
+            allergens: dishAllergens,
+            diets: dishDiets,
+          });
         }}
       >
         <header>
@@ -109,11 +125,10 @@ export function DishDialog({
           <p>Complétez votre menu en quelques mots.</p>
           <button
             type="button"
+            className="pm-dish-close"
             aria-label="Fermer"
             onClick={() => dialog.current?.close()}
-          >
-            ×
-          </button>
+          />
         </header>
         <label>
           <span>Nom du plat</span>
@@ -132,18 +147,29 @@ export function DishDialog({
         </label>
         <DishTags
           title="Régimes alimentaires"
-          options={["Végétarien", "Végan", "Sans gluten"]}
+          options={diets}
           values={dish.diets ?? []}
           onChange={(diets) => setDish({ ...dish, diets })}
         />
         <DishTags
           title="Allergènes présents"
+          hint="Sélectionnez tous les allergènes contenus dans ce plat."
           options={allergens}
           values={dish.allergens}
           onChange={(values) => setDish({ ...dish, allergens: values })}
         />
-        <details open={customAllergens}>
-          <summary>Autres allergènes, photo et description</summary>
+        <details open={customTags}>
+          <summary>Autres choix, description et photo</summary>
+          <label>
+            Tous les régimes (séparés par des virgules)
+            <input
+              name="diets"
+              value={dish.diets?.join(",") || ""}
+              onChange={(event) =>
+                setDish({ ...dish, diets: event.target.value.split(",") })
+              }
+            />
+          </label>
           <label>
             Liste complète des allergènes (séparés par des virgules)
             <input
@@ -191,8 +217,8 @@ export function DishDialog({
         </details>
         {invalidTags && (
           <p role="alert">
-            Indiquez au maximum 24 allergènes de 80 caractères chacun dans la
-            liste complète.
+            Chaque liste peut contenir jusqu’à 24 éléments de 80 caractères
+            chacun.
           </p>
         )}
         <footer>

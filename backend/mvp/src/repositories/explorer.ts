@@ -24,7 +24,42 @@ export class ExplorerRepository {
       : null;
     if (userId && !viewer) return [];
     const { rows } = await this.db.query(
-      `SELECT c.id,c.host_id,c.title,c.kind,c.ambience,c.safe_for,c.supported_diets,c.languages,c.themes,c.contribution_cents,CASE WHEN $7::uuid IS NOT NULL THEN c.details ELSE c.details-'cover'-'menu' END AS meal_details,(c.details->>'cover') IS NOT NULL AS has_cover,p.details,p.is_verified, (SELECT count(*)::int FROM reviews WHERE subject_id=c.host_id) AS review_count,(SELECT avg(rating)::float FROM reviews WHERE subject_id=c.host_id) AS average_rating,(SELECT coalesce(sum(b.party_size),0)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts ctx ON ctx.id=s.context_id WHERE ctx.host_id=c.host_id AND b.status='completed') AS guests_welcomed FROM contexts c JOIN profiles p ON p.user_id=c.host_id WHERE ($1::uuid IS NULL OR c.host_id<>$1) AND ($2::text[] IS NULL OR c.languages && $2::text[]) AND ($3::text IS NULL OR c.ambience=$3) AND ($4::text[] IS NULL OR c.supported_diets && $4::text[]) AND ($5::text IS NULL OR c.kind=$5) AND ($6::uuid IS NULL OR c.host_id=$6) AND ($7::uuid IS NULL OR c.id=$7) AND ($8::text IS NULL OR lower(coalesce(nullif(c.details->'address'->>'city',''),p.details->>'city'))=lower($8)) AND ($9::text IS NULL OR strpos(lower(c.kind || ' ' || c.title),lower($9))>0) AND ($10::date IS NULL OR EXISTS (SELECT 1 FROM context_slots s WHERE s.context_id=c.id AND (s.starts_at AT TIME ZONE 'Europe/Paris')::date=$10::date AND s.starts_at>now() AND s.capacity > coalesce((SELECT sum(b.party_size) FROM bookings b WHERE b.slot_id=s.id AND b.status IN ('accepted','completed')),0))) ORDER BY c.id`,
+      `WITH host_stats AS (
+         SELECT h.host_id,count(r.rating)::int AS review_count,avg(r.rating)::float AS average_rating,
+           count(DISTINCT s.id)::int AS meals_hosted,sum(b.party_size)::int AS guests_welcomed,
+           jsonb_strip_nulls(jsonb_build_object(
+             'cuisine', avg((r.details->>'cuisine')::int),
+             'welcome', avg((r.details->>'welcome')::int),
+             'ambience', avg((r.details->>'ambience')::int),
+             'accuracy', avg((r.details->>'accuracy')::int)
+           )) AS review_averages
+         FROM contexts h JOIN context_slots s ON s.context_id=h.id
+         JOIN bookings b ON b.slot_id=s.id AND b.status='completed'
+         LEFT JOIN reviews r ON r.booking_id=b.id AND r.subject_id=h.host_id AND r.author_id=b.guest_id
+         WHERE ($6::uuid IS NULL OR h.host_id=$6)
+         GROUP BY h.host_id
+       )
+       SELECT c.id,c.host_id,c.title,c.kind,c.ambience,c.safe_for,c.supported_diets,c.languages,c.themes,c.contribution_cents,
+         CASE WHEN $7::uuid IS NOT NULL THEN c.details ELSE c.details-'cover'-'menu' END AS meal_details,
+         (c.details->>'cover') IS NOT NULL AS has_cover,p.details,p.is_verified,
+         coalesce(stats.review_count,0) AS review_count,stats.average_rating,stats.review_averages,
+         coalesce(stats.guests_welcomed,0) AS guests_welcomed,coalesce(stats.meals_hosted,0) AS meals_hosted
+       FROM contexts c JOIN profiles p ON p.user_id=c.host_id
+       LEFT JOIN host_stats stats ON stats.host_id=c.host_id
+       WHERE ($1::uuid IS NULL OR c.host_id<>$1)
+         AND ($2::text[] IS NULL OR c.languages && $2::text[])
+         AND ($3::text IS NULL OR c.ambience=$3)
+         AND ($4::text[] IS NULL OR c.supported_diets && $4::text[])
+         AND ($5::text IS NULL OR c.kind=$5)
+         AND ($6::uuid IS NULL OR c.host_id=$6)
+         AND ($7::uuid IS NULL OR c.id=$7)
+         AND ($8::text IS NULL OR lower(coalesce(nullif(c.details->'address'->>'city',''),p.details->>'city'))=lower($8))
+         AND ($9::text IS NULL OR strpos(lower(c.kind || ' ' || c.title),lower($9))>0)
+         AND ($10::date IS NULL OR EXISTS (
+           SELECT 1 FROM context_slots s WHERE s.context_id=c.id AND (s.starts_at AT TIME ZONE 'Europe/Paris')::date=$10::date
+           AND s.starts_at>now() AND s.capacity > coalesce((SELECT sum(b.party_size) FROM bookings b
+             WHERE b.slot_id=s.id AND b.status IN ('accepted','completed')),0)))
+       ORDER BY c.id`,
       [
         userId,
         filters.language ? mealTagAliases("languages", filters.language) : null,
@@ -96,6 +131,9 @@ export class ExplorerRepository {
                 }),
               ),
               houseRules: r.meal_details?.houseRules || [],
+              supportedDiets: r.supported_diets,
+              reviewAverages: r.review_averages ?? {},
+              mealsHosted: r.meals_hosted,
               guestsWelcomed: r.guests_welcomed,
               description: p.description,
               neighborhood: p.neighborhood,
