@@ -864,7 +864,7 @@ const backend = createServer(async (req, res) => {
   assert.equal(payoutRequested,false);
   payoutAvailableCents = 6375;
   await ev('document.querySelector(".pm-wallet__history-heading .pm-history__link").click()');
-  await until('!document.querySelector(".pm-wallet__balance--1 button").disabled');
+  await until('!!document.querySelector(".pm-wallet__balance--1 button:enabled")');
   await ev('document.querySelector(".pm-wallet__balance--1 button").click()');
   await until('document.body.textContent.includes("Le versement de")');
   assert.equal(payoutRequested,true);
