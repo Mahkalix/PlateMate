@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { HomeNavLinks } from "../components/HomeNavLinks";
+import { SkipLinks } from "../components/SkipLinks";
 import { useSession } from "../Session";
 import { errorMessage } from "../api";
 
@@ -20,8 +22,14 @@ export function HomeHeader({
   const [accountOpen, setAccountOpen] = useState(false);
   const account = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const header = useRef<HTMLElement>(null);
+
+  function skipToMenu() {
+    if (menuButton.current?.offsetWidth) flushSync(() => setOpen(true));
+    header.current?.querySelector<HTMLAnchorElement>("#home-nav a")?.focus();
+  }
 
   useEffect(() => {
     const close = () => {
@@ -33,9 +41,13 @@ export function HomeHeader({
         setAccountOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && accountOpen) {
+      if (event.key !== "Escape") return;
+      if (accountOpen) {
         setAccountOpen(false);
         accountButton.current?.focus();
+      } else if (open) {
+        setOpen(false);
+        menuButton.current?.focus();
       }
     };
     window.addEventListener("hashchange", close);
@@ -46,7 +58,7 @@ export function HomeHeader({
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
     };
-  }, [accountOpen]);
+  }, [accountOpen, open]);
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 0);
@@ -69,6 +81,7 @@ export function HomeHeader({
 
   return (
     <>
+      <SkipLinks onMenu={skipToMenu} />
       <div className="pm-sticky-nav">
         <header
           ref={header}
@@ -96,6 +109,7 @@ export function HomeHeader({
             />
           </a>
           <button
+            ref={menuButton}
             className="pm-menu-toggle"
             aria-controls="home-nav"
             aria-expanded={open}
