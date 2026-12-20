@@ -247,8 +247,11 @@ const backend = createServer(async (req, res) => {
   };
   await until('!!document.querySelector(".pm-skip-link")');
   const startUrl = await ev('window.location.href');
+  assert.equal(await ev('document.querySelector(".pm-skip-links").getBoundingClientRect().bottom <= 0'), true);
   await pressKey('Tab', 9);
   assert.equal(await ev('document.activeElement.textContent.trim()'), 'Aller au contenu principal');
+  assert.deepEqual(await ev('[...document.querySelectorAll(".pm-skip-link")].map(link => link.textContent.trim())'),
+    ['Aller au contenu principal', 'Aller au menu', 'Aller au pied de page']);
   assert.equal(await ev('document.activeElement.getBoundingClientRect().top >= 0'), true);
   await pressKey('Enter', 13);
   assert.equal(await ev('document.activeElement.id'), 'contenu-principal');
@@ -273,13 +276,41 @@ const backend = createServer(async (req, res) => {
     await pressKey('Tab', 9);
     assert.equal(await ev('document.activeElement.matches("main .pm-history__link")'), true);
     assert.equal(await ev('document.activeElement.getBoundingClientRect().top >= document.querySelector(".pm-header").getBoundingClientRect().bottom'), true, 'Focus below sticky header at ' + width);
+
+    await ev('document.querySelector(".pm-skip-link").focus()');
+    assert.equal(await ev(`[...document.querySelectorAll(".pm-skip-link")].every(link => {
+      const {top, left, bottom, right} = link.getBoundingClientRect();
+      return top >= 0 && left >= 0 && bottom <= innerHeight && right <= document.documentElement.clientWidth;
+    })`), true, 'All skip links visible at ' + width);
+    await pressKey('Tab', 9);
+    assert.equal(await ev('document.activeElement.hash'), '#home-nav');
+    await pressKey('Enter', 13);
+    assert.equal(await ev('document.activeElement === document.querySelector("#home-nav a")'), true);
+    assert.equal(await ev('location.hash'), '#/mentions-legales');
+    assert.equal(await ev('document.querySelector(".pm-skip-links").getBoundingClientRect().bottom <= 0'), true);
+    if (width === 390) {
+      assert.equal(await ev('document.querySelector(".pm-menu-toggle").ariaExpanded'), 'true');
+      await pressKey('Escape', 27);
+      assert.equal(await ev('document.activeElement.matches(".pm-menu-toggle[aria-expanded=false]")'), true);
+    }
+
+    await ev('document.querySelector(".pm-skip-link").focus()');
+    await pressKey('Tab', 9);
+    await pressKey('Tab', 9);
+    assert.equal(await ev('document.activeElement.hash'), '#pied-de-page');
+    await pressKey('Enter', 13);
+    assert.equal(await ev('document.activeElement.id'), 'pied-de-page');
+    assert.equal(await ev('location.hash'), '#/mentions-legales');
+    await pressKey('Tab', 9);
+    assert.equal(await ev('document.activeElement === document.querySelector("footer a")'), true);
+    assert.equal(await ev('document.activeElement.getBoundingClientRect().top >= document.querySelector(".pm-header").getBoundingClientRect().bottom && document.activeElement.getBoundingClientRect().bottom <= innerHeight'), true);
   }
   await ev('document.querySelector(".pm-menu-toggle").focus()');
   await pressKey('Enter', 13);
   await until('document.querySelector(".pm-menu-toggle").ariaExpanded === "true"');
   await pressKey('Tab', 9, 8); // Shift+Tab to the logo
   await pressKey('Tab', 9, 8);
-  assert.equal(await ev('document.activeElement.matches(".pm-skip-link")'), true);
+  assert.equal(await ev('document.activeElement.hash'), '#pied-de-page');
   assert.equal(await ev('document.querySelector(".pm-menu-toggle").ariaExpanded'), 'false');
   for (const route of ['', 'a-propos', 'devenir-hote']) {
     await go(route);
@@ -306,6 +337,7 @@ const backend = createServer(async (req, res) => {
   await captureAudit('explorer-public-live');
   await go('mon-profil/invite');
   await until('document.body.textContent.includes("Connectez-vous pour continuer")');
+  assert.deepEqual(await ev('[...document.querySelectorAll(".pm-skip-link")].map(link => link.hash)'), ['#contenu-principal']);
   await go('explorer');
   await until('!!document.querySelector(".pm-explorer__banner")');
   await ev('document.querySelector(".pm-explorer__banner").click()');

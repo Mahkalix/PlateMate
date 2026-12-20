@@ -78,27 +78,51 @@ body {
   font-weight: 800;
 }
 
-#contenu-principal {
+#contenu-principal,
+#pied-de-page {
   scroll-margin-block-start: calc(var(--nav-height, 0px) + 1rem);
 }
 
-.pm-skip-link {
+.pm-skip-links {
   position: fixed;
   inset-block-start: 1rem;
   inset-inline-start: 1rem;
   z-index: 1000;
-  padding: 1rem 1.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  max-inline-size: calc(100% - 2rem);
+  max-block-size: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 0.6rem;
+  border-radius: 1.2rem;
   background: #fff;
-  color: #141414;
+  color: token.$app-ink;
+  box-shadow: 0 0.4rem 1.6rem rgb(0 0 0 / 18%);
   font:
     700 1.6rem/1.5 "DM Sans Variable",
     Arial,
     sans-serif;
-  transform: translateY(calc(-100% - 2rem));
+  transform: translateY(calc(-100% - 4rem));
 
-  &:focus {
+  &:focus-within {
     transform: none;
-    outline: 3px solid #141414;
-    outline-offset: 3px;
+  }
+
+  .pm-skip-link {
+    padding: 1rem 1.2rem;
+    border-radius: 0.8rem;
+    overflow-wrap: anywhere;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.3rem;
+    &:hover,
+    &:focus {
+      background: token.$yellow;
+    }
+    &:focus {
+      outline: 3px solid token.$app-ink;
+      outline-offset: -3px;
+    }
   }
 }
