@@ -137,9 +137,30 @@
 }
 @media (max-width: 700px) {
   .pm-account {
-    padding: 3.2rem 1.6rem 4.8rem;
+    padding: 2.4rem 1.6rem 4rem;
+    &__heading {
+      align-items: flex-start;
+      gap: 1.6rem;
+      overflow-wrap: anywhere;
+    }
+    &__tabs {
+      row-gap: 0.8rem;
+      flex-wrap: wrap;
+      a {
+        padding-bottom: 1.2rem;
+      }
+      [aria-current="page"] {
+        font-weight: 600;
+      }
+    }
   }
-  .pm-meals__section h2 {
-    font-size: 3.2rem;
+  .app.pm-account-page main.pm-account > .pm-account__heading > h1 {
+    font-size: 2.2rem;
+    line-height: 1.18;
+    letter-spacing: 0;
+  }
+  .pm-account.pm-history .pm-meals__section > h2 {
+    font-size: 2.8rem;
+    letter-spacing: 0;
   }
 }

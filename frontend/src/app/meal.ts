@@ -4,6 +4,7 @@ export type Dish = {
   title: string;
   description: string;
   allergens: string[];
+  diets?: string[];
   photo: string | null;
 };
 export type MealDraft = {

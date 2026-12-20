@@ -29,6 +29,7 @@ export const mealDetails = z
             title: z.string().trim().max(120),
             description: z.string().trim().max(500).default(""),
             allergens: tags.default([]),
+            diets: tags.default([]),
             photo: image.default(null),
           })
           .strict(),

@@ -27,6 +27,20 @@ export function App() {
   const isLegalPage =
     Object.hasOwn(legalTitles, legalPage) && route.startsWith("#/");
   const isSiteMap = route === "#/plan-du-site";
+  const requiresProfile =
+    session.user &&
+    !session.loading &&
+    !session.error &&
+    !session.profile &&
+    !isLegalPage &&
+    !isSiteMap &&
+    ![
+      "#/profil",
+      "#accueil",
+      "#/explorer",
+      "#/devenir-hote",
+      "#/a-propos",
+    ].includes(route);
   const hostLoginRequired =
     route === "#/candidature" &&
     !session.loading &&
@@ -46,28 +60,11 @@ export function App() {
       !route.startsWith("#/")
     )
       window.location.hash = "#/candidature";
-    if (
-      session.user &&
-      !session.loading &&
-      !session.error &&
-      !session.profile &&
-      route !== "#/profil" &&
-      !isLegalPage &&
-      !isSiteMap &&
-      route !== "#/explorer"
-    ) {
+    if (requiresProfile) {
       if (route === "#/candidature") rememberHostIntent();
       window.location.hash = "#/profil";
     }
-  }, [
-    session.user,
-    session.loading,
-    session.error,
-    session.profile,
-    route,
-    isLegalPage,
-    isSiteMap,
-  ]);
+  }, [session.user, session.profile, route, requiresProfile]);
   useEffect(() => {
     const navigate = () => {
       setRoute(window.location.hash);
@@ -82,17 +79,7 @@ export function App() {
       document.getElementById(route.slice(1) || "accueil")?.scrollIntoView();
     }
   }, [route]);
-  if (
-    session.user &&
-    !session.loading &&
-    !session.profile &&
-    !session.error &&
-    route !== "#/profil" &&
-    !isLegalPage &&
-    !isSiteMap &&
-    route !== "#/explorer"
-  )
-    return null;
+  if (requiresProfile) return null;
   if (isSiteMap) return <SiteMapPage />;
   if (isLegalPage) return <LegalPage key={route} page={legalPage} />;
   if (route === "#/profil")

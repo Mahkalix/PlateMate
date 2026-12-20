@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useMobile } from "../useMobile";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, json, errorMessage, ApiError } from "../api";
 import { HomeHeader } from "../sections/HomeHeader";
 import { HomeFooter } from "../sections/HomeFooter";
@@ -31,6 +32,12 @@ const tags = [
   "Lieu agréable",
   "Bien adapté à mon régime",
 ];
+const feedbackSteps = [
+  "Confirmer le repas",
+  "Votre note",
+  "Racontez",
+  "Pourboire",
+];
 const money = (cents: number) =>
   (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 
@@ -38,8 +45,16 @@ export function AfterMealPage({ host, id }: { host: boolean; id: string }) {
   return (
     <div className="app pm-inner-page">
       <HomeHeader accountRole={host ? "hote" : "invite"} />
-      <main id="contenu-principal" tabIndex={-1} className="pm-after">
-        {host ? <HostAfterMeal id={id} /> : <GuestAfterMeal key={id} id={id} />}
+      <main
+        id="contenu-principal"
+        tabIndex={-1}
+        className={host ? "pm-after pm-after--host" : "pm-after"}
+      >
+        {host ? (
+          <HostAfterMeal key={id} id={id} />
+        ) : (
+          <GuestAfterMeal key={id} id={id} />
+        )}
       </main>
       <HomeFooter />
     </div>
@@ -147,13 +162,40 @@ function GuestAfterMeal({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [published, setPublished] = useState(false);
+  const mobile = useMobile();
+  const [step, setStep] = useState(1);
+  const stepHeading = useRef<HTMLDivElement>(null);
+  const confirmation = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const target = published ? confirmation.current : stepHeading.current;
+    if (target) {
+      target.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [step, published]);
+  function goToStep(next: number) {
+    setError("");
+    setStep(next);
+  }
+  const hasReview = Boolean(comment.trim() || selectedTags.length);
+  const lastStep = step === feedbackSteps.length;
   const progress =
-    Number(attendance === "confirmed") +
-    Number(rating > 0) +
-    Number(Boolean(comment.trim() || selectedTags.length));
-  async function submit(event: FormEvent) {
+    Number(attendance === "confirmed") + Number(rating > 0) + Number(hasReview);
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || attendance !== "confirmed") return;
+    if ((!mobile || step >= 3) && !hasReview) {
+      if (mobile && step !== 3) setStep(3);
+      setError("Choisissez au moins un mot-clé ou écrivez un avis.");
+      event.currentTarget
+        .querySelector<HTMLTextAreaElement>("[name=comment]")
+        ?.focus();
+      return;
+    }
+    if (mobile && !lastStep) {
+      goToStep(step + 1);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -194,7 +236,9 @@ function GuestAfterMeal({ id }: { id: string }) {
       />
       {published || data.rating ? (
         <section className="pm-after__thanks">
-          <h2>Merci pour votre avis !</h2>
+          <h2 ref={confirmation} tabIndex={-1}>
+            Merci pour votre avis !
+          </h2>
           <p>
             Votre retour aide les prochains invités à découvrir cette table.
           </p>
@@ -221,220 +265,284 @@ function GuestAfterMeal({ id }: { id: string }) {
           </a>
         </section>
       ) : (
-        <form className="pm-after__form" onSubmit={submit}>
-          <div className="pm-after__progress">
-            <label htmlFor="feedback-progress">{progress}/3</label>
-            <progress id="feedback-progress" value={progress} max={3} />
-            <p>
-              {attendance
-                ? "Votre retour compte pour les prochains invités."
-                : "Commencez par confirmer le repas."}
-            </p>
-          </div>
-          <fieldset disabled={busy}>
-            <section className="pm-after__section">
-              <h2>
-                <span>1</span> Le repas a bien eu lieu ?
-              </h2>
-              <p>
-                Confirmez le repas pour partager votre expérience avec votre
-                hôte.
-              </p>
-              <div className="pm-after__attendance">
-                <label
-                  className={attendance === "confirmed" ? "is-selected" : ""}
-                >
-                  <input
-                    type="radio"
-                    name="attendance"
-                    value="confirmed"
-                    checked={attendance === "confirmed"}
-                    onChange={() => setAttendance("confirmed")}
-                    required
+        <form
+          className="pm-after__form"
+          onSubmit={submit}
+          data-step={mobile ? step : undefined}
+        >
+          {mobile ? (
+            <div
+              className="pm-after__steps"
+              ref={stepHeading}
+              tabIndex={-1}
+              role="group"
+              aria-labelledby="feedback-step feedback-heading"
+            >
+              <strong id="feedback-step">
+                Étape {step} sur {feedbackSteps.length}
+              </strong>
+              <span id="feedback-heading">{feedbackSteps[step - 1]}</span>
+              <div aria-hidden="true">
+                {feedbackSteps.map((label, index) => (
+                  <span
+                    key={label}
+                    className={index < step ? "is-active" : undefined}
                   />
-                  <img src="/aftermeal/759e7.svg" alt="" />
-                  Oui, tout s’est bien passé
-                </label>
-                <label
-                  className={attendance === "problem" ? "is-selected" : ""}
-                >
-                  <input
-                    type="radio"
-                    name="attendance"
-                    value="problem"
-                    checked={attendance === "problem"}
-                    onChange={() => setAttendance("problem")}
-                    required
-                  />
-                  <img src="/aftermeal/64f09.svg" alt="" />
-                  Il y a eu un problème
-                </label>
+                ))}
               </div>
-            </section>
-            {attendance === "confirmed" && (
-              <>
-                <section className="pm-after__section">
-                  <h2>
-                    <span>2</span> Votre note
-                  </h2>
-                  <p>
-                    La note globale est publique. Le détail, facultatif, aide
-                    votre hôte à progresser.
-                  </p>
-                  <div className="pm-after__criteria">
-                    {Object.entries(criteria).map(([key, label]) => (
-                      <div key={key}>
-                        <span>{label}</span>
-                        <StarInput
-                          name={key}
-                          value={detailRatings[key] || 0}
-                          onChange={(value) =>
-                            setDetailRatings((current) => ({
-                              ...current,
-                              [key]: value,
-                            }))
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <StarInput
-                    name="rating"
-                    value={rating}
-                    onChange={setRating}
-                    global
-                  />
-                </section>
-                <section className="pm-after__section">
-                  <h2>
-                    <span>3</span> Racontez
-                  </h2>
-                  <p>
-                    Choisissez ce que vous avez aimé ou écrivez quelques mots.
-                  </p>
-                  <div className="pm-after__tags">
-                    {tags.map((tag) => (
-                      <button
-                        type="button"
-                        key={tag}
-                        aria-pressed={selectedTags.includes(tag)}
-                        onClick={() =>
-                          setSelectedTags((current) =>
-                            current.includes(tag)
-                              ? current.filter((value) => value !== tag)
-                              : [...current, tag],
-                          )
-                        }
-                      >
-                        {tag}
-                      </button>
-                    ))}
-                  </div>
-                  <label>
-                    Avis public
-                    <textarea
-                      name="comment"
-                      value={comment}
-                      onChange={(event) => setComment(event.target.value)}
-                      maxLength={500}
-                      required={selectedTags.length === 0}
-                      placeholder="Ce que vous retiendrez de la soirée…"
+            </div>
+          ) : (
+            <div className="pm-after__progress">
+              <label htmlFor="feedback-progress">{progress}/3</label>
+              <progress id="feedback-progress" value={progress} max={3} />
+              <p>
+                {attendance
+                  ? "Votre retour compte pour les prochains invités."
+                  : "Commencez par confirmer le repas."}
+              </p>
+            </div>
+          )}
+          <fieldset disabled={busy}>
+            {(!mobile || step === 1) && (
+              <section className="pm-after__section">
+                <h2 id="attendance-heading">
+                  <span>1</span> Le repas a bien eu lieu ?
+                </h2>
+                <p>
+                  Confirmez le repas pour donner votre avis et laisser un
+                  pourboire à {data.hostName} si vous le souhaitez.
+                </p>
+                <div
+                  className="pm-after__attendance"
+                  role="radiogroup"
+                  aria-labelledby="attendance-heading"
+                >
+                  <label
+                    className={attendance === "confirmed" ? "is-selected" : ""}
+                  >
+                    <input
+                      type="radio"
+                      name="attendance"
+                      value="confirmed"
+                      checked={attendance === "confirmed"}
+                      onChange={() => setAttendance("confirmed")}
+                      required
                     />
+                    <img src="/aftermeal/759e7.svg" alt="" />
+                    Oui, tout s’est bien passé
                   </label>
-                  <small className="pm-after__counter">
-                    {comment.length}/500
-                  </small>
-                  <label>
-                    Message privé pour {data.hostName} (facultatif)
-                    <textarea
-                      name="privateMessage"
-                      value={privateMessage}
-                      onChange={(event) =>
-                        setPrivateMessage(event.target.value)
+                  <label
+                    className={attendance === "problem" ? "is-selected" : ""}
+                  >
+                    <input
+                      type="radio"
+                      name="attendance"
+                      value="problem"
+                      checked={attendance === "problem"}
+                      onChange={() => {
+                        setAttendance("problem");
+                        goToStep(1);
+                      }}
+                      required
+                    />
+                    <img src="/aftermeal/64f09.svg" alt="" />
+                    Il y a eu un problème
+                  </label>
+                </div>
+              </section>
+            )}
+            {attendance === "confirmed" && (!mobile || step === 2) && (
+              <section className="pm-after__section">
+                <h2>
+                  <span>2</span> Votre note
+                </h2>
+                <p>
+                  La note globale est publique. Le détail, facultatif, aide
+                  votre hôte à progresser.
+                </p>
+                <div className="pm-after__criteria">
+                  {Object.entries(criteria).map(([key, label]) => (
+                    <div key={key}>
+                      <span>{label}</span>
+                      <StarInput
+                        name={key}
+                        value={detailRatings[key] || 0}
+                        onChange={(value) =>
+                          setDetailRatings((current) => ({
+                            ...current,
+                            [key]: value,
+                          }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+                <StarInput
+                  name="rating"
+                  value={rating}
+                  onChange={setRating}
+                  global
+                />
+              </section>
+            )}
+            {attendance === "confirmed" && (!mobile || step === 3) && (
+              <section className="pm-after__section pm-after__review">
+                <h2>
+                  <span>3</span> Racontez
+                </h2>
+                <p>
+                  Choisissez ce que vous avez aimé ou écrivez quelques mots.
+                </p>
+                <div className="pm-after__tags">
+                  {tags.map((tag) => (
+                    <button
+                      type="button"
+                      key={tag}
+                      aria-pressed={selectedTags.includes(tag)}
+                      onClick={() =>
+                        setSelectedTags((current) =>
+                          current.includes(tag)
+                            ? current.filter((value) => value !== tag)
+                            : [...current, tag],
+                        )
                       }
-                      maxLength={2000}
-                      placeholder="Un mot rien que pour votre hôte…"
-                    />
-                  </label>
-                </section>
-                <section className="pm-after__tip">
-                  <h2>
-                    Un petit merci en plus pour {data.hostName} ? (facultatif)
-                  </h2>
-                  <p>100 % reversé à l’hôte, sans commission.</p>
-                  <div>
-                    {[0, 200, 500].map((value) => (
-                      <label
-                        className={
-                          !customTip && tip === value ? "is-selected" : ""
-                        }
-                        key={value}
-                      >
-                        <input
-                          type="radio"
-                          name="tip"
-                          checked={!customTip && tip === value}
-                          onChange={() => {
-                            setCustomTip(false);
-                            setTip(value);
-                          }}
-                        />
-                        {value === 0 ? "Non merci" : money(value)}
-                      </label>
-                    ))}
-                    <label className={customTip ? "is-selected" : ""}>
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+                <label>
+                  Avis public
+                  <textarea
+                    name="comment"
+                    value={comment}
+                    onChange={(event) => setComment(event.target.value)}
+                    maxLength={500}
+                    required={selectedTags.length === 0}
+                    placeholder="Ce que vous retiendrez de la soirée…"
+                  />
+                </label>
+                <small className="pm-after__counter">
+                  {comment.length} / 500
+                </small>
+                <label>
+                  <span className="pm-after__private">
+                    {mobile && <img src="/account/ca53b.svg" alt="" />}
+                    Message privé pour {data.hostName} (facultatif)
+                  </span>
+                  <textarea
+                    name="privateMessage"
+                    value={privateMessage}
+                    onChange={(event) => setPrivateMessage(event.target.value)}
+                    maxLength={2000}
+                    placeholder="Un mot rien que pour votre hôte…"
+                  />
+                </label>
+              </section>
+            )}
+            {attendance === "confirmed" && (!mobile || step === 4) && (
+              <section className="pm-after__tip">
+                <h2 id="tip-heading">
+                  Un petit merci en plus pour {data.hostName} ? (facultatif)
+                </h2>
+                <p>100 % reversé à l’hôte, sans commission.</p>
+                <div role="radiogroup" aria-labelledby="tip-heading">
+                  {[0, 200, 500].map((value) => (
+                    <label
+                      className={
+                        !customTip && tip === value ? "is-selected" : ""
+                      }
+                      key={value}
+                    >
                       <input
                         type="radio"
                         name="tip"
-                        checked={customTip}
+                        checked={!customTip && tip === value}
                         onChange={() => {
-                          setCustomTip(true);
-                          setTip(0);
+                          setCustomTip(false);
+                          setTip(value);
                         }}
                       />
-                      Autre
+                      {value === 0
+                        ? "Non merci"
+                        : mobile
+                          ? `${value / 100} €`
+                          : money(value)}
                     </label>
-                  </div>
-                  {customTip && (
-                    <label>
-                      Montant du pourboire (€)
-                      <input
-                        name="tipAmount"
-                        type="number"
-                        min={0.01}
-                        max={1000}
-                        step="0.01"
-                        required
-                        value={tip / 100 || ""}
-                        onChange={(event) =>
-                          setTip(Math.round(Number(event.target.value) * 100))
-                        }
-                      />
-                    </label>
-                  )}
-                  {tip > 0 && (
-                    <p>
-                      Le pourboire de {money(tip)} sera prélevé sur votre
-                      portefeuille.{" "}
-                      <a href="#/portefeuille/invite">Consulter mon solde</a>
-                    </p>
-                  )}
-                </section>
-              </>
+                  ))}
+                  <label className={customTip ? "is-selected" : ""}>
+                    <input
+                      type="radio"
+                      name="tip"
+                      checked={customTip}
+                      onChange={() => {
+                        setCustomTip(true);
+                        setTip(0);
+                      }}
+                    />
+                    Autre
+                  </label>
+                </div>
+                {customTip && (
+                  <label>
+                    Montant du pourboire (€)
+                    <input
+                      name="tipAmount"
+                      type="number"
+                      min={0.01}
+                      max={1000}
+                      step="0.01"
+                      required
+                      value={tip / 100 || ""}
+                      onChange={(event) =>
+                        setTip(Math.round(Number(event.target.value) * 100))
+                      }
+                    />
+                  </label>
+                )}
+                {tip > 0 && (
+                  <p>
+                    Le pourboire de {money(tip)} sera prélevé sur votre
+                    portefeuille.{" "}
+                    <a href="#/portefeuille/invite">Consulter mon solde</a>
+                  </p>
+                )}
+              </section>
             )}
           </fieldset>
-          {attendance === "confirmed" && (
-            <button
-              className="pm-button pm-button--outline pm-after__submit"
-              type="submit"
-              disabled={busy || !rating}
-            >
-              {busy
-                ? "Publication…"
-                : tip > 0
-                  ? `Publier mon avis et laisser ${money(tip)}`
-                  : "Publier mon avis"}
-            </button>
+          {(mobile ? attendance !== "problem" : attendance === "confirmed") && (
+            <div className="pm-after__actions">
+              {mobile && step > 1 && (
+                <button
+                  className="pm-button pm-button--outline pm-after__back"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => goToStep(step - 1)}
+                >
+                  Retour
+                </button>
+              )}
+              {mobile && !lastStep ? (
+                <button
+                  className="pm-button pm-button--yellow pm-after__next"
+                  type="submit"
+                >
+                  Continuer
+                </button>
+              ) : (
+                <button
+                  className={`pm-button pm-button--${mobile ? "yellow" : "outline"} pm-after__submit`}
+                  type="submit"
+                  disabled={busy || !rating}
+                >
+                  {busy
+                    ? "Publication…"
+                    : tip > 0
+                      ? `Publier${mobile ? "" : " mon avis"} et laisser ${money(tip)}`
+                      : "Publier mon avis"}
+                </button>
+              )}
+            </div>
           )}
           {error && <p role="alert">{error}</p>}
         </form>
@@ -477,20 +585,20 @@ function HostAfterMeal({ id }: { id: string }) {
           Votre repas, c’est fait !
         </h2>
         <p>
-          Vos invités peuvent publier leur avis dans les 14 jours suivant le
-          repas.
+          Vos invités ont 14 jours pour publier un avis. Vous ne notez pas vos
+          invités, mais vous pouvez signaler un problème.
         </p>
         <dl>
           <div>
             <dt>Invités venus</dt>
             <dd>
-              {data.attendedGuests}/{data.confirmedGuests}
+              {data.attendedGuests} / {data.confirmedGuests}
             </dd>
           </div>
           <div>
             <dt>Avis reçus</dt>
             <dd>
-              {data.reviewsReceived}/{data.reservations}
+              {data.reviewsReceived} / {data.reservations}
             </dd>
           </div>
           <div>
@@ -505,6 +613,7 @@ function HostAfterMeal({ id }: { id: string }) {
           <button
             type="button"
             className="pm-button pm-button--outline"
+            aria-expanded={report}
             onClick={() => setReport(!report)}
           >
             Signaler un problème

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ExperienceCards } from "../components/ExperienceCards";
 import { useSession } from "../Session";
+import { suggestions } from "../profile";
 import { HomeHeader } from "../sections/HomeHeader";
 import { HomeFooter } from "../sections/HomeFooter";
 
@@ -109,7 +110,7 @@ export function ExplorerPage() {
         <header className="pm-explorer__heading">
           <h1>Explorer les expériences</h1>
           <p>
-            {total
+            {user && total
               ? `${total} expérience${total > 1 ? "s" : ""} disponible${total > 1 ? "s" : ""} près de chez vous`
               : "Voir les expériences disponibles près de chez vous"}
           </p>
@@ -155,7 +156,7 @@ export function ExplorerPage() {
                       className="pm-explorer__date-placeholder"
                       aria-hidden="true"
                     >
-                      jj/mm/aaaa
+                      Quand ?
                     </span>
                   )}
                 </span>
@@ -232,6 +233,9 @@ export function ExplorerPage() {
               </div>
             </section>
             <div className="pm-explorer__filter-root" ref={filterRoot}>
+              <span className="pm-explorer__count" role="status">
+                {total !== null && `${total} expérience${total > 1 ? "s" : ""}`}
+              </span>
               <button
                 ref={filterToggle}
                 className="pm-explorer__filter-toggle"
@@ -267,6 +271,10 @@ export function ExplorerPage() {
                     <option value="">Tous</option>
                     <option value="vegetarian">Végétarien</option>
                     <option value="vegan">Végétalien</option>
+                    <option value="sans gluten">Sans gluten</option>
+                    <option value="sans lactose">Sans lactose</option>
+                    <option value="halal">Halal</option>
+                    <option value="casher">Casher</option>
                   </select>
                 </label>
                 <label>
@@ -274,9 +282,15 @@ export function ExplorerPage() {
                   <input
                     name="language"
                     form="explorer-search"
-                    placeholder="fr, en…"
+                    placeholder="Ex. Français"
+                    list="explorer-languages"
                     maxLength={80}
                   />
+                  <datalist id="explorer-languages">
+                    {suggestions.languages.map((label) => (
+                      <option key={label} value={label} />
+                    ))}
+                  </datalist>
                 </label>
                 <div className="pm-explorer__filter-actions">
                   <button

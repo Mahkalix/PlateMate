@@ -103,6 +103,9 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
     ],
   );
   expect((await get({ language: "fr" })).body.items[0].score).toBe(100);
+  expect(
+    (await get({ language: "Français", diet: "Végan" }).expect(200)).body.total,
+  ).toBe(1);
   expect(page.items[0].firstName).toBe("Host1");
   const next = (await get({ limit: 1, offset: 1 }).expect(200)).body;
   expect(next.items[0].firstName).toBe("Host2");
@@ -174,4 +177,17 @@ it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité 
   });
   expect(JSON.stringify(detail)).not.toContain("arachide");
   await get({ limit: 0 }).expect(422);
+  await pool.query(
+    "update contexts set languages=ARRAY['français'],supported_diets=ARRAY['végétarien'] where id=$1",
+    [card.contextId],
+  );
+  const translated = await get({ language: "fr", diet: "vegetarian" }).expect(
+    200,
+  );
+  expect(translated.body.items).toMatchObject([
+    { contextId: card.contextId, score: 80 },
+  ]);
+  expect(
+    (await get({ language: "fr", diet: "vegan" }).expect(200)).body.total,
+  ).toBe(0);
 });

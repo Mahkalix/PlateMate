@@ -19,6 +19,28 @@ it.each([
 it("US06 / Explorer : profil incomplet", () => {
   expect(score({}, {})).toBe(0);
 });
+it("US06 / Explorer : rapproche les codes et libellés de régime et de langue", () => {
+  expect(
+    score(viewer, {
+      languages: ["Français", "anglais"],
+      affinities: viewer.affinities,
+      diets: ["Végétalien"],
+    }),
+  ).toBe(100);
+  expect(
+    score(
+      { languages: ["fr", "français", "LSF"], diets: ["Végétarien"] },
+      { languages: ["francais"], diets: ["vegetarian"] },
+    ),
+  ).toBe(40);
+  expect(
+    score(
+      { languages: ["LSF"], diets: ["Halal"] },
+      { languages: ["lsf"], diets: ["halal"] },
+    ),
+  ).toBe(60);
+  expect(score({ diets: ["vegan"] }, { diets: ["végétarien"] })).toBe(0);
+});
 it("US06 / Explorer : un score maximal ne neutralise jamais une incompatibilité", () => {
   expect(score(viewer, viewer)).toBe(100);
   expect(compatible(["arachide"], [], [])).toBe(false);

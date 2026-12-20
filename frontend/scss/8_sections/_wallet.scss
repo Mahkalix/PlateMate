@@ -193,9 +193,23 @@
   line-height: 1.2;
 }
 @media (max-width: 700px) {
+  .pm-account.pm-wallet:has(.pm-wallet__history-heading) {
+    gap: 2.8rem;
+    padding-block: 2.4rem 4rem;
+    .pm-wallet__title {
+      margin: 0;
+      text-align: left;
+      font-size: clamp(2.4rem, 7.12vw, 2.8rem);
+      line-height: 1.2;
+    }
+    .pm-wallet__layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 3.2rem;
+    }
+  }
   .pm-wallet__history-table {
-    overflow: visible;
-    border: 0;
+    background: white;
+    margin-bottom: 1.6rem;
     table,
     tbody {
       display: block;
@@ -210,37 +224,71 @@
     }
     tbody tr {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "meal amount" "date guests" "status status";
-      gap: 0.6rem 1rem;
+      grid-template-columns: minmax(0, 1fr) auto minmax(8rem, 1fr);
+      grid-template-areas: "meal meal amount" "date guests status";
+      align-items: center;
+      gap: 0.8rem 0.6rem;
+      min-height: 7.9rem;
       padding: 1.2rem;
-      border: 1px solid #cbcdd1;
-      border-radius: 0.8rem;
-      background: white;
     }
     tbody tr + tr {
-      margin-top: 0.8rem;
+      border-top: 1px solid #cbcdd1;
     }
     tbody td {
       padding: 0;
       border: 0;
+      min-width: 0;
+      font-size: 1.2rem;
       overflow-wrap: anywhere;
       &:nth-child(1) {
         grid-area: date;
       }
       &:nth-child(2) {
         grid-area: meal;
-        font-weight: 700;
+        font-size: 1.4rem;
+        font-weight: 600;
       }
       &:nth-child(3) {
         grid-area: guests;
+        &::before {
+          content: "· ";
+        }
       }
       &:nth-child(4) {
         grid-area: amount;
+        text-align: right;
+        font-size: 1.6rem;
         font-weight: 700;
       }
       &:nth-child(5) {
         grid-area: status;
+        text-align: right;
+        white-space: normal;
+      }
+    }
+    .pm-wallet__date {
+      display: flex;
+      gap: 0.4rem;
+      white-space: normal;
+      img {
+        flex: none;
+      }
+    }
+    .pm-wallet__status {
+      display: inline-block;
+      padding: 0.2rem 0.8rem;
+      line-height: 1.34;
+      text-align: center;
+      font-weight: 600;
+      border-radius: 1.2rem;
+      background: #e1e2e5;
+      &.is-paid {
+        color: #20612c;
+        background: #d3ffd9;
+      }
+      &.is-error {
+        color: #a92a24;
+        background: #fde9e5;
       }
     }
     .pm-wallet__guest-label {
@@ -257,26 +305,107 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.2rem;
+    margin: -1.6rem 0 0;
+    .pm-wallet__balance {
+      min-width: 0;
+      padding: 1.6rem;
+      gap: 0.4rem;
+      line-height: 1.25;
+      font-size: 1.4rem;
+      font-weight: 600;
+      strong {
+        font-size: clamp(2.2rem, 7.12vw, 2.8rem);
+        letter-spacing: -0.03em;
+        overflow-wrap: anywhere;
+      }
+    }
+    .pm-wallet__balance--2 {
+      color: var(--pm-ink);
+      background: #e1e2e5;
+      box-shadow: inset 0 0 0 1px #cbcdd1;
+    }
   }
-  .pm-wallet .pm-wallet__balance--1 {
+  .pm-wallet .pm-wallet__balances .pm-wallet__balance--1 {
     grid-column: 1 / -1;
     grid-row: 1;
-  }
-  .pm-wallet
-    .pm-wallet__balance:is(.pm-wallet__balance--0, .pm-wallet__balance--2) {
-    min-width: 0;
-    padding: 1.6rem;
+    gap: 1rem;
+    padding-block: 1.8rem 1.4rem;
+    font-size: 1.6rem;
+    span {
+      color: var(--pm-ink);
+    }
     strong {
-      font-size: clamp(1.8rem, 5vw, 2.4rem);
-      overflow-wrap: anywhere;
+      font-size: 3.6rem;
+    }
+    .pm-button {
+      width: 100%;
+      min-height: 4.6rem;
+      padding-inline: 0.8rem;
+      font-weight: 600;
+    }
+    p {
+      margin: 0;
+      font-size: 1.4rem;
     }
   }
   .pm-wallet__history-heading {
-    flex-wrap: wrap;
-    margin-bottom: 1.6rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.4rem 1.2rem;
+    margin-bottom: 1.2rem;
     h2 {
-      margin-bottom: 0;
-      font-size: 2.8rem;
+      grid-row: span 2;
+      margin: 0;
+      font-size: clamp(1.9rem, 5.6vw, 2.2rem);
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+    .pm-history__link,
+    .pm-wallet__filter-button {
+      font-size: 1.4rem;
+      min-height: 3.2rem;
+    }
+    .pm-wallet__filter-button {
+      padding-block: 0.5rem;
+    }
+  }
+  .pm-wallet__filters label {
+    min-width: 0;
+    flex: 1 1 12rem;
+    &:first-child {
+      flex-basis: 100%;
+    }
+  }
+  .pm-wallet .pm-wallet__more {
+    min-height: 3.6rem;
+    color: var(--pm-ink);
+    font-weight: 600;
+  }
+  .pm-wallet__aside {
+    gap: 1.6rem;
+    min-width: 0;
+    .pm-wallet__notice {
+      min-width: 0;
+      padding: 1.5rem;
+      overflow-wrap: anywhere;
+      h2 {
+        font-size: clamp(2rem, 6.1vw, 2.4rem);
+        text-wrap: balance;
+        letter-spacing: normal;
+        font-weight: 700;
+      }
+      p {
+        line-height: 1.43;
+      }
+    }
+    .pm-wallet__verified {
+      display: flex;
+      width: fit-content;
+      background: #267335;
+    }
+    .pm-wallet__how ol {
+      margin: 1.6rem 0 0;
     }
   }
 }

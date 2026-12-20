@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { completeness, type Profile } from "../services/profile.js";
 import { score, compatible } from "../services/scoring.js";
+import { mealTagAliases } from "../services/meal-tags.js";
 import { ProfileRepository } from "./profile.js";
 export type Filters = {
   language?: string;
@@ -23,12 +24,12 @@ export class ExplorerRepository {
       : null;
     if (userId && !viewer) return [];
     const { rows } = await this.db.query(
-      `SELECT c.id,c.host_id,c.title,c.kind,c.ambience,c.safe_for,c.supported_diets,c.languages,c.themes,c.contribution_cents,CASE WHEN $7::uuid IS NOT NULL THEN c.details ELSE c.details-'cover'-'menu' END AS meal_details,(c.details->>'cover') IS NOT NULL AS has_cover,p.details,p.is_verified, (SELECT count(*)::int FROM reviews WHERE subject_id=c.host_id) AS review_count,(SELECT avg(rating)::float FROM reviews WHERE subject_id=c.host_id) AS average_rating,(SELECT coalesce(sum(b.party_size),0)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts ctx ON ctx.id=s.context_id WHERE ctx.host_id=c.host_id AND b.status='completed') AS guests_welcomed FROM contexts c JOIN profiles p ON p.user_id=c.host_id WHERE ($1::uuid IS NULL OR c.host_id<>$1) AND ($2::text IS NULL OR $2=ANY(c.languages)) AND ($3::text IS NULL OR c.ambience=$3) AND ($4::text IS NULL OR $4=ANY(c.supported_diets)) AND ($5::text IS NULL OR c.kind=$5) AND ($6::uuid IS NULL OR c.host_id=$6) AND ($7::uuid IS NULL OR c.id=$7) AND ($8::text IS NULL OR lower(coalesce(nullif(c.details->'address'->>'city',''),p.details->>'city'))=lower($8)) AND ($9::text IS NULL OR strpos(lower(c.kind || ' ' || c.title),lower($9))>0) AND ($10::date IS NULL OR EXISTS (SELECT 1 FROM context_slots s WHERE s.context_id=c.id AND (s.starts_at AT TIME ZONE 'Europe/Paris')::date=$10::date AND s.starts_at>now() AND s.capacity > coalesce((SELECT sum(b.party_size) FROM bookings b WHERE b.slot_id=s.id AND b.status IN ('accepted','completed')),0))) ORDER BY c.id`,
+      `SELECT c.id,c.host_id,c.title,c.kind,c.ambience,c.safe_for,c.supported_diets,c.languages,c.themes,c.contribution_cents,CASE WHEN $7::uuid IS NOT NULL THEN c.details ELSE c.details-'cover'-'menu' END AS meal_details,(c.details->>'cover') IS NOT NULL AS has_cover,p.details,p.is_verified, (SELECT count(*)::int FROM reviews WHERE subject_id=c.host_id) AS review_count,(SELECT avg(rating)::float FROM reviews WHERE subject_id=c.host_id) AS average_rating,(SELECT coalesce(sum(b.party_size),0)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts ctx ON ctx.id=s.context_id WHERE ctx.host_id=c.host_id AND b.status='completed') AS guests_welcomed FROM contexts c JOIN profiles p ON p.user_id=c.host_id WHERE ($1::uuid IS NULL OR c.host_id<>$1) AND ($2::text[] IS NULL OR c.languages && $2::text[]) AND ($3::text IS NULL OR c.ambience=$3) AND ($4::text[] IS NULL OR c.supported_diets && $4::text[]) AND ($5::text IS NULL OR c.kind=$5) AND ($6::uuid IS NULL OR c.host_id=$6) AND ($7::uuid IS NULL OR c.id=$7) AND ($8::text IS NULL OR lower(coalesce(nullif(c.details->'address'->>'city',''),p.details->>'city'))=lower($8)) AND ($9::text IS NULL OR strpos(lower(c.kind || ' ' || c.title),lower($9))>0) AND ($10::date IS NULL OR EXISTS (SELECT 1 FROM context_slots s WHERE s.context_id=c.id AND (s.starts_at AT TIME ZONE 'Europe/Paris')::date=$10::date AND s.starts_at>now() AND s.capacity > coalesce((SELECT sum(b.party_size) FROM bookings b WHERE b.slot_id=s.id AND b.status IN ('accepted','completed')),0))) ORDER BY c.id`,
       [
         userId,
-        filters.language,
+        filters.language ? mealTagAliases("languages", filters.language) : null,
         filters.ambience,
-        filters.diet,
+        filters.diet ? mealTagAliases("diets", filters.diet) : null,
         filters.kind,
         detail?.host,
         detail?.context,
@@ -78,6 +79,7 @@ export class ExplorerRepository {
                     title: string;
                     description: string;
                     allergens: string[];
+                    diets?: string[];
                     course: string;
                     photo: string | null;
                   },
@@ -86,6 +88,7 @@ export class ExplorerRepository {
                   title: dish.title,
                   description: dish.description,
                   allergens: dish.allergens,
+                  diets: dish.diets ?? [],
                   course: dish.course,
                   photo: dish.photo
                     ? `/api/contexts/${r.id}/images/${index}`

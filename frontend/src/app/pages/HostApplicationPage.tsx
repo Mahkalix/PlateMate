@@ -442,37 +442,16 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
             )}
             {step === 3 && (
               <>
-                <div className="pm-field">
-                  <label>Pièce d’identité et vérification</label>
-                  <button
-                    className="pm-upload pm-host-application__stripe"
-                    name="action"
-                    value="stripe"
-                    type="submit"
-                  >
-                    <span className="pm-upload__icon">
-                      <img src="/ready/9df3c.svg" alt="" />
-                    </span>
-                    <strong>Vérifier mon identité sur Stripe</strong>
-                    <small>
-                      Vos justificatifs sont transmis directement à Stripe.
-                    </small>
-                  </button>
-                </div>
-                <div className="pm-field">
-                  <label>Coordonnées bancaires</label>
-                  <button
-                    type="submit"
-                    name="action"
-                    value="stripe"
-                    className="pm-host-application__bank"
-                  >
-                    Renseigner mon compte sur Stripe
-                  </button>
-                  <small>
-                    Pour recevoir vos versements de test, sur l’interface
-                    sécurisée de Stripe.
-                  </small>
+                <div className="pm-host-application__stripe">
+                  <img src="/account/ca53b.svg" alt="" />
+                  <div>
+                    <strong>Identité et coordonnées bancaires</strong>
+                    <p>
+                      Confirmez d’abord votre candidature. Vous pourrez ensuite
+                      ouvrir Stripe pour vérifier votre identité et renseigner
+                      votre compte bancaire.
+                    </p>
+                  </div>
                 </div>
                 <section className="pm-fees">
                   <h2>Récapitulatif des frais</h2>
@@ -571,8 +550,8 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
             </div>
             {step === 3 && (
               <p className="pm-verification-delay">
-                Après confirmation, vos informations seront enregistrées. La
-                vérification bancaire est assurée par Stripe.
+                Vos justificatifs et coordonnées bancaires sont transmis
+                directement à Stripe.
               </p>
             )}
           </div>

@@ -1,8 +1,10 @@
+import { useMobile } from "../useMobile";
 import { ExplorerPage } from "./ExplorerPage";
 import {
   useCallback,
   useEffect,
   useState,
+  useRef,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -51,6 +53,7 @@ type Card = {
     title: string;
     description: string;
     allergens: string[];
+    diets?: string[];
     course: keyof typeof courseLabels;
     photo: string | null;
   }[];
@@ -407,7 +410,7 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
           </section>
         </aside>
         <div className="pm-profile__details">
-          <ProfileDetails profile={p} email={summary.data.email} />
+          <ProfileDetails profile={p} email={summary.data.email} host={host} />
           {host &&
             (summary.data.isHost ? (
               <>
@@ -463,89 +466,231 @@ function HostDefaults() {
 }
 function TableForm() {
   const state = useLoad<{ table: Partial<Table> }>("/me/table");
+  const [savedTable, setSavedTable] = useState<Table | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const mobile = useMobile();
+  const fields = useRef<HTMLDivElement>(null);
+  const edit = useRef<HTMLButtonElement>(null);
+  const collapsed = mobile && !editing;
   if (!state.data)
     return <LoadState error={state.error} retry={state.reload} />;
-  const t = state.data.table;
+  const t = savedTable ?? state.data.table;
   return (
-    <ActionForm
-      submit={(data) =>
-        api(
-          "/me/table",
-          json("PUT", {
-            specialties: tags(data.get("specialties")),
-            supportedDiets: tags(data.get("supportedDiets")),
-            languages: tags(data.get("tableLanguages")),
-            additionalInformation: String(data.get("additionalInformation")),
-            address: data.get("street")
-              ? {
-                  street: String(data.get("street")),
-                  postalCode: String(data.get("postalCode")),
-                  city: String(data.get("tableCity")),
-                  instructions: String(data.get("instructions")),
-                }
-              : null,
-          }),
-        )
-      }
-    >
-      <h2>Ma table</h2>
-      <p>
-        Votre adresse est réservée aux invités dont la réservation est acceptée.
-      </p>
-      <Field
-        name="specialties"
-        label="Spécialités (virgules)"
-        value={t.specialties?.join(", ")}
-        maxLength={1944}
-      />
-      <Field
-        name="supportedDiets"
-        label="Régimes proposés (virgules)"
-        value={t.supportedDiets?.join(", ")}
-        maxLength={1944}
-      />
-      <Field
-        name="tableLanguages"
-        label="Langues de la table (virgules)"
-        value={t.languages?.join(", ")}
-        required
-        maxLength={1944}
-      />
-      <Field
-        name="additionalInformation"
-        label="Informations complémentaires"
-        value={t.additionalInformation}
-        maxLength={1000}
-      />
-      <Field
-        name="street"
-        label="Rue (laisser vide pour retirer l'adresse)"
-        value={t.address?.street}
-        maxLength={200}
-      />
-      <Field
-        name="postalCode"
-        label="Code postal"
-        value={t.address?.postalCode}
-        maxLength={20}
-      />
-      <Field
-        name="tableCity"
-        label="Ville de la table"
-        value={t.address?.city}
-      />
-      <Field
-        name="instructions"
-        label="Instructions d'accès"
-        value={t.address?.instructions}
-        maxLength={500}
-      />
-    </ActionForm>
+    <section className="pm-profile__section">
+      {collapsed && (
+        <>
+          <h2>Ma table</h2>
+          <div className="pm-profile__card pm-profile__table-summary">
+            {(
+              [
+                ["Spécialités", t.specialties],
+                ["Régimes possibles", t.supportedDiets],
+                ["Langues parlées", t.languages],
+              ] as const
+            ).map(([label, values]) => (
+              <div key={label}>
+                <h3>{label}</h3>
+                <p>
+                  {values?.length
+                    ? values.map((value) => <span key={value}>{value}</span>)
+                    : "Non renseigné"}
+                </p>
+              </div>
+            ))}
+            <div>
+              <h3>Infos complémentaires</h3>
+              <p>{t.additionalInformation || "Non renseigné"}</p>
+            </div>
+            <div className="pm-profile__actions">
+              <button
+                type="button"
+                ref={edit}
+                className="pm-profile__edit"
+                aria-label="Modifier ma table"
+                onClick={() => {
+                  setSaved(false);
+                  setEditing(true);
+                  requestAnimationFrame(() =>
+                    fields.current?.querySelector("input")?.focus(),
+                  );
+                }}
+              >
+                <img src="/account/ce5a3.svg" alt="" />
+              </button>
+            </div>
+            {saved && <p role="status">Enregistré.</p>}
+          </div>
+        </>
+      )}
+      <div hidden={collapsed} ref={fields} onInput={() => setEditing(true)}>
+        <ActionForm
+          submit={async (data) => {
+            const { table } = await api<{ table: Table }>(
+              "/me/table",
+              json("PUT", {
+                specialties: tags(data.get("specialties")),
+                supportedDiets: tags(data.get("supportedDiets")),
+                languages: tags(data.get("tableLanguages")),
+                additionalInformation: String(
+                  data.get("additionalInformation"),
+                ),
+                address: data.get("street")
+                  ? {
+                      street: String(data.get("street")),
+                      postalCode: String(data.get("postalCode")),
+                      city: String(data.get("tableCity")),
+                      instructions: String(data.get("instructions")),
+                    }
+                  : null,
+              }),
+            );
+            setSavedTable(table);
+            setSaved(true);
+            setEditing(false);
+            if (mobile) requestAnimationFrame(() => edit.current?.focus());
+          }}
+        >
+          <h2>Ma table</h2>
+          <p>
+            Votre adresse est réservée aux invités dont la réservation est
+            acceptée.
+          </p>
+          <Field
+            name="specialties"
+            label="Spécialités (virgules)"
+            value={t.specialties?.join(", ")}
+            maxLength={1944}
+          />
+          <Field
+            name="supportedDiets"
+            label="Régimes proposés (virgules)"
+            value={t.supportedDiets?.join(", ")}
+            maxLength={1944}
+          />
+          <Field
+            name="tableLanguages"
+            label="Langues de la table (virgules)"
+            value={t.languages?.join(", ")}
+            required
+            maxLength={1944}
+          />
+          <Field
+            name="additionalInformation"
+            label="Informations complémentaires"
+            value={t.additionalInformation}
+            maxLength={1000}
+          />
+          <Field
+            name="street"
+            label="Rue (laisser vide pour retirer l'adresse)"
+            value={t.address?.street}
+            maxLength={200}
+          />
+          <Field
+            name="postalCode"
+            label="Code postal"
+            value={t.address?.postalCode}
+            maxLength={20}
+          />
+          <Field
+            name="tableCity"
+            label="Ville de la table"
+            value={t.address?.city}
+          />
+          <Field
+            name="instructions"
+            label="Instructions d'accès"
+            value={t.address?.instructions}
+            maxLength={500}
+          />
+        </ActionForm>
+      </div>
+    </section>
   );
 }
 
 export function ConnectedExplorer() {
   return <ExplorerPage />;
+}
+
+const money = (cents: number) =>
+  (cents / 100).toLocaleString("fr-FR", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 0,
+  });
+
+function ExperienceHost({ card }: { card: Card }) {
+  return (
+    <section className="pm-experience__section">
+      <h2>Votre hôte</h2>
+      <div className="pm-experience__host">
+        <span className="pm-experience__stamp" aria-hidden="true">
+          Hôte
+        </span>
+        <div>
+          <span className="pm-messages__avatar" aria-hidden="true">
+            {card.firstName.slice(0, 1)}
+          </span>
+          <h3>{card.firstName}</h3>
+        </div>
+        <dl>
+          {card.reviewCount != null && (
+            <div>
+              <dt>Avis</dt>
+              <dd>{card.reviewCount}</dd>
+            </div>
+          )}
+          {card.averageRating != null && (
+            <div>
+              <dt>Note moyenne</dt>
+              <dd>
+                {card.averageRating.toLocaleString("fr-FR", {
+                  maximumFractionDigits: 1,
+                })}
+              </dd>
+            </div>
+          )}
+          {card.guestsWelcomed != null && (
+            <div>
+              <dt>Invités accueillis</dt>
+              <dd>{card.guestsWelcomed}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      <dl className="pm-experience__about">
+        {!!card.languages?.length && (
+          <div>
+            <dt>Langues</dt>
+            <dd>{card.languages.join(", ")}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Cuisine</dt>
+          <dd>{card.kind}</dd>
+        </div>
+        <div>
+          <dt>Ambiance</dt>
+          <dd>{card.ambience}</dd>
+        </div>
+        {!!card.themes?.length && (
+          <div>
+            <dt>Autour de la table</dt>
+            <dd>{card.themes.join(", ")}</dd>
+          </div>
+        )}
+      </dl>
+      {card.description && <p>{card.description}</p>}
+      <a
+        className="pm-button pm-button--outline"
+        href={`#/messages/${encodeURIComponent(card.hostId)}`}
+      >
+        Contacter
+      </a>
+    </section>
+  );
 }
 
 export function Experience({
@@ -567,8 +712,15 @@ export function Experience({
           <span>/</span>
           <a href="#/explorer">Explorer</a>
           <span>/</span>
-          <span>{state.data?.contextTitle || "Expérience"}</span>
+          <span>{state.data?.firstName || "Expérience"}</span>
         </nav>
+        <a
+          className="pm-experience__back"
+          href="#/explorer"
+          aria-label="Retour à Explorer"
+        >
+          <img src="/ready/54d67.svg" alt="" />
+        </a>
         {!state.data ? (
           <LoadState error={state.error} retry={state.reload} />
         ) : (
@@ -582,21 +734,42 @@ export function Experience({
                     alt=""
                   />
                 )}
-                <p>
-                  {state.data.kind} · {state.data.city}
-                </p>
                 <h1>{state.data.contextTitle}</h1>
                 <p>
-                  Chez {state.data.firstName}
+                  <strong>{state.data.firstName}</strong>
                   {state.data.isVerified && (
                     <span className="pm-experience__verified">
                       <img src="/account/447fc.svg" alt="" /> Hôte vérifié
                     </span>
                   )}
                 </p>
+                {state.data.averageRating != null && (
+                  <p>
+                    <span aria-hidden="true">★ </span>
+                    {state.data.averageRating.toLocaleString("fr-FR", {
+                      maximumFractionDigits: 1,
+                    })}{" "}
+                    · {state.data.reviewCount || 0} avis
+                  </p>
+                )}
+                <p>
+                  {[state.data.neighborhood, state.data.city]
+                    .filter(Boolean)
+                    .join(", ")}
+                </p>
+                {state.data.guestsWelcomed != null && (
+                  <p>{state.data.guestsWelcomed} invités accueillis</p>
+                )}
               </header>
               <section className="pm-experience__section">
-                <h2>{state.data.menu?.length ? "Le menu" : "Le repas"}</h2>
+                <div className="pm-experience__menu-heading">
+                  <h2>{state.data.menu?.length ? "Le menu" : "Le repas"}</h2>
+                  {state.data.contributionCents != null && (
+                    <strong>
+                      {money(state.data.contributionCents)} par personne
+                    </strong>
+                  )}
+                </div>
                 {state.data.mealDescription && (
                   <p>{state.data.mealDescription}</p>
                 )}
@@ -612,9 +785,16 @@ export function Experience({
                           />
                         )}
                         <div>
-                          <span>{courseLabels[dish.course]}</span>
+                          <span className="pm-sr-only">
+                            {courseLabels[dish.course]}
+                          </span>
                           <h3>{dish.title}</h3>
                           <p>{dish.description}</p>
+                          {!!dish.diets?.length && (
+                            <p className="pm-experience__allergens">
+                              {dish.diets.join(" · ")}
+                            </p>
+                          )}
                           {dish.allergens.length > 0 && (
                             <p className="pm-experience__allergens">
                               Allergènes : {dish.allergens.join(", ")}
@@ -625,28 +805,16 @@ export function Experience({
                     ))}
                   </div>
                 )}
-                <dl className="pm-experience__facts">
-                  <div>
-                    <dt>Cuisine</dt>
-                    <dd>{state.data.kind}</dd>
-                  </div>
-                  <div>
-                    <dt>Ambiance</dt>
-                    <dd>{state.data.ambience}</dd>
-                  </div>
-                  {!!state.data.languages?.length && (
-                    <div>
-                      <dt>Langues</dt>
-                      <dd>{state.data.languages.join(", ")}</dd>
-                    </div>
-                  )}
-                  {!!state.data.themes?.length && (
-                    <div>
-                      <dt>Autour de la table</dt>
-                      <dd>{state.data.themes.join(", ")}</dd>
-                    </div>
-                  )}
-                </dl>
+                <p>
+                  Pour les informations complémentaires et les allergènes,{" "}
+                  <a
+                    className="pm-history__link"
+                    href={`#/messages/${encodeURIComponent(hostId)}`}
+                  >
+                    contactez l’hôte
+                  </a>
+                  .
+                </p>
               </section>
               <BookingTicket key={contextId} card={state.data} />
               <ExperienceReviews
@@ -697,25 +865,7 @@ export function Experience({
                   </div>
                 )}
               </section>
-              <section className="pm-experience__section">
-                <h2>Votre hôte</h2>
-                <div className="pm-experience__host">
-                  <span className="pm-messages__avatar" aria-hidden="true">
-                    {state.data.firstName.slice(0, 1)}
-                  </span>
-                  <h3>{state.data.firstName}</h3>
-                  {state.data.guestsWelcomed != null && (
-                    <p>{state.data.guestsWelcomed} convives accueillis</p>
-                  )}
-                </div>
-                {state.data.description && <p>{state.data.description}</p>}
-                <a
-                  className="pm-button pm-button--outline"
-                  href={`#/messages/${encodeURIComponent(hostId)}`}
-                >
-                  Contacter
-                </a>
-              </section>
+              <ExperienceHost card={state.data} />
             </div>
           </div>
         )}
@@ -731,18 +881,21 @@ function BookingTicket({ card }: { card: Card }) {
   const [selectedId, setSelectedId] = useState(available[0]?.id || "");
   const [partySize, setPartySize] = useState(1);
   const selected = available.find((slot) => slot.id === selectedId);
-  const total = (
-    ((card.contributionCents || 0) * partySize) /
-    100
-  ).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  const validSize =
+    selected &&
+    Number.isInteger(partySize) &&
+    partySize > 0 &&
+    partySize <= selected.remainingPlaces;
+  const unitPrice = card.contributionCents ?? 0;
   return (
     <aside className="pm-ticket">
       <h2>PlateMate</h2>
-      <p className="pm-ticket__meal">
-        {card.contextTitle}
-        <br />
-        Chez {card.firstName}
-      </p>
+      <div className="pm-ticket__meal">
+        <div>
+          <span>Table</span> Chez {card.firstName}
+        </div>
+        <strong>{card.contextTitle}</strong>
+      </div>
       {!selected ? (
         <p>Aucun créneau disponible.</p>
       ) : (
@@ -773,28 +926,60 @@ function BookingTicket({ card }: { card: Card }) {
                     setPartySize(1);
                   }}
                 />
-                <span>
-                  {date(slot.startsAt)}
-                  <small>{slot.remainingPlaces} places disponibles</small>
-                </span>
+                <time dateTime={slot.startsAt}>
+                  {new Date(slot.startsAt).toLocaleString("fr-FR", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </time>
+                <small>
+                  {slot.remainingPlaces} <span aria-hidden="true">pl.</span>
+                  <span className="pm-sr-only">places disponibles</span>
+                </small>
               </label>
             ))}
           </fieldset>
-          <label>
-            Invités
+          <div className="pm-ticket__guests">
+            <label htmlFor="party-size">Invités</label>
+            <button
+              type="button"
+              aria-label="Retirer un invité"
+              disabled={partySize <= 1}
+              onClick={() => setPartySize(partySize - 1)}
+            >
+              −
+            </button>
             <input
+              id="party-size"
               name="partySize"
               type="number"
               min={1}
               max={selected.remainingPlaces}
-              value={partySize}
+              value={partySize || ""}
               required
               onChange={(event) => setPartySize(Number(event.target.value))}
             />
-          </label>
-          <div className="pm-ticket__total">
+            <button
+              type="button"
+              aria-label="Ajouter un invité"
+              disabled={partySize >= selected.remainingPlaces}
+              onClick={() => setPartySize(partySize + 1)}
+            >
+              +
+            </button>
+          </div>
+          <div className="pm-ticket__line">
+            <span>Prix par personne</span>
+            <strong>{money(unitPrice)}</strong>
+          </div>
+          <div className="pm-ticket__total" aria-live="polite">
             <span>Total</span>
-            <strong>{total}</strong>
+            <strong>
+              {validSize ? money(unitPrice * partySize) : "À préciser"}
+            </strong>
           </div>
           <p className="pm-ticket__help">
             La réservation est soumise à la confirmation de l’hôte.
@@ -839,8 +1024,14 @@ function ExperienceReviews({
             : "Les avis"}
         </h2>
         <label>
-          Trier
+          <img src="/explorer/0c500.svg" alt="" />{" "}
+          {sort === "recent"
+            ? "Trier"
+            : sort === "highest"
+              ? "Meilleures notes"
+              : "Notes les plus basses"}
           <select
+            aria-label="Trier les avis"
             value={sort}
             onChange={(event) => {
               setSort(event.target.value);
@@ -864,9 +1055,25 @@ function ExperienceReviews({
               {state.data.items.map((review, index) => (
                 <article key={`${review.createdAt}-${index}`}>
                   <header>
-                    <strong>{review.authorFirstName}</strong>
-                    <span aria-label={`${review.rating} sur 5`}>
-                      {review.rating}/5
+                    <span className="pm-experience__initial" aria-hidden="true">
+                      {review.authorFirstName?.slice(0, 1) || "?"}
+                    </span>
+                    <div>
+                      <strong>{review.authorFirstName}</strong>
+                      <time dateTime={review.createdAt}>
+                        {new Date(review.createdAt).toLocaleDateString(
+                          "fr-FR",
+                          { dateStyle: "medium" },
+                        )}
+                      </time>
+                    </div>
+                    <span
+                      className="pm-experience__stars"
+                      role="img"
+                      aria-label={`${review.rating} sur 5`}
+                    >
+                      {"★".repeat(review.rating)}
+                      {"☆".repeat(5 - review.rating)}
                     </span>
                   </header>
                   <p>{review.comment}</p>

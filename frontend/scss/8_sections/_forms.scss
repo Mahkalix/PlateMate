@@ -289,57 +289,6 @@
     line-height: 1;
     font-weight: 500;
   }
-  .pm-upload {
-    position: relative;
-    border: 0.2rem dashed #444754;
-    border-radius: 0.8rem;
-    padding: 2.8rem 1.2rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.8rem;
-    text-align: center;
-    &__icon {
-      width: 4.8rem;
-      height: 4.8rem;
-      background: var(--pm-red);
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      img {
-        width: 2.4rem;
-        height: 2.4rem;
-      }
-    }
-    strong {
-      font-size: 1.4rem;
-      line-height: 1;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    small {
-      color: var(--pm-placeholder);
-      font-size: 1.4rem;
-      line-height: 1;
-      font-weight: 500;
-    }
-    &:focus-within {
-      outline: 0.3rem solid var(--pm-teal);
-      outline-offset: 0.3rem;
-    }
-    input {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      cursor: pointer;
-    }
-  }
-  .pm-field:has(.pm-upload) > label:first-child {
-    font-size: 1.3rem;
-    line-height: 1.95rem;
-  }
   .pm-fees {
     box-shadow: inset 0 0 0 0.1rem #444754;
     border-radius: 1.2rem;

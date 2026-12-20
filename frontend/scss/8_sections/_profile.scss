@@ -3,10 +3,10 @@
   h3 {
     margin: 0;
   }
-  &__title {
+  .app &__title {
     margin: 0;
-    font-size: 4.8rem !important;
-    line-height: 1.2 !important;
+    font-size: 4.8rem;
+    line-height: 1.2;
     text-transform: uppercase;
   }
   &__stats {
@@ -391,10 +391,8 @@
 }
 @media (max-width: 900px) {
   .pm-profile__columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-@media (max-width: 600px) {
   .pm-profile__stats span {
     white-space: normal;
   }
@@ -404,12 +402,9 @@
     flex-shrink: 1;
     min-width: 0;
   }
-  .pm-profile__actions {
-    flex-wrap: wrap;
-  }
   .pm-profile__stats {
-    gap: 1.6rem;
-    padding: 2rem 1.2rem;
+    gap: 1.2rem;
+    padding: 1.6rem 1.2rem;
     strong {
       font-size: 3.2rem;
     }
@@ -417,12 +412,239 @@
       font-size: 1.4rem;
     }
   }
-  .pm-profile__fields {
-    flex-direction: column;
+  .pm-profile__actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 700px) {
+  .app .pm-profile__title {
+    font-size: 2.8rem;
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+  .pm-profile {
+    overflow-wrap: anywhere;
+    .pm-account__toolbar-row {
+      margin-block: -1.2rem;
+    }
+    &__stats {
+      margin-top: -1.6rem;
+      gap: 0.6rem;
+      padding: 1.5rem 0.8rem;
+      border-radius: 1.2rem;
+      div {
+        gap: 0.4rem;
+      }
+      strong {
+        font-size: clamp(1.8rem, 5.6vw, 2.2rem);
+        line-height: 1.18;
+        letter-spacing: 0;
+      }
+      strong.is-pending {
+        font-size: 1.6rem;
+        line-height: 1.625;
+      }
+      span {
+        font-size: 1.2rem;
+        font-weight: 600;
+        letter-spacing: 0;
+      }
+    }
+    &__sidebar {
+      order: 1;
+    }
+    &__details {
+      gap: 2.8rem;
+    }
+    &__section {
+      gap: 1.2rem;
+    }
+    &__section > h2,
+    &__details .pm-form-card h2 {
+      margin: 0;
+      font-size: 2.2rem;
+      line-height: 1.18;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+    &__aside-card,
+    &__card {
+      padding: 1.5rem;
+    }
+    &__aside-card {
+      gap: 1.2rem;
+      h3 {
+        font-size: 2.2rem;
+        font-weight: 700;
+      }
+      li {
+        line-height: 1.4;
+      }
+    }
+    &__privacy {
+      align-items: flex-start;
+      background: #ffd6c4;
+      font-size: 1.4rem;
+      line-height: 1.43;
+    }
+    &__fields {
+      gap: 1.2rem;
+      label {
+        gap: 0.7rem;
+      }
+      small {
+        font-size: 1.2rem;
+        font-weight: 400;
+        line-height: 1.35;
+      }
+    }
+    &__fields:has([name="phone"]) {
+      flex-direction: column;
+      gap: 1.6rem;
+    }
+    &__identity > div {
+      min-width: 0;
+    }
+    &__actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: end;
+      .pm-profile__edit {
+        width: 4.6rem;
+        height: 4.6rem;
+        justify-content: center;
+        padding: 0;
+        span {
+          display: none;
+        }
+      }
+      .pm-profile__edit:disabled,
+      .pm-profile__edit:enabled + button {
+        display: none;
+      }
+    }
+    &__private-label {
+      padding: 0.6rem 1.2rem;
+    }
+    &__guest-options {
+      summary {
+        cursor: pointer;
+        padding: 1.2rem 0;
+        font-weight: 700;
+      }
+      &[open] summary {
+        margin-bottom: 1.2rem;
+      }
+    }
+    &__table-summary {
+      gap: 2.4rem;
+      overflow-wrap: anywhere;
+      h3 {
+        font:
+          700 1.6rem/1.2 "DM Sans Variable",
+          sans-serif;
+      }
+      p {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.8rem;
+        margin: 0.8rem 0 0;
+        line-height: 1.4;
+      }
+      p span {
+        background: #caeeeb;
+        border-radius: 1.2rem;
+        padding: 0.4rem 1.2rem;
+        font-size: 1.2rem;
+        font-weight: 600;
+      }
+      p span::first-letter {
+        text-transform: uppercase;
+      }
+    }
+    &__details .pm-form-card {
+      margin: 0;
+      padding: 1.6rem;
+      box-shadow: inset 0 0 0 1px #cbcdd1;
+      fieldset {
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        display: grid;
+        gap: 1.6rem;
+      }
+      p {
+        font-size: 1.4rem;
+        line-height: 1.4;
+      }
+      .pm-field {
+        min-width: 0;
+        font-size: 1.4rem;
+        font-weight: 600;
+      }
+      .pm-button {
+        justify-self: end;
+        border: 0;
+        background: var(--pm-yellow);
+        font-weight: 700;
+      }
+    }
+  }
+  .app .pm-profile .pm-profile__editable {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.6rem;
+    .pm-preference-choices {
+      margin: 0;
+      legend {
+        font-size: 1.6rem;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+    }
+    .pm-profile__presentation textarea {
+      min-height: 12.6rem;
+      field-sizing: content;
+    }
+    .pm-profile__choices button {
+      overflow-wrap: anywhere;
+      &::first-letter {
+        text-transform: uppercase;
+      }
+    }
+    &:disabled .pm-profile__choices button {
+      font-size: 1.2rem;
+      font-weight: 500;
+      padding: 0.4rem 0.9rem;
+      line-height: 1.15;
+      color: var(--pm-ink);
+    }
+    .pm-profile__interests .pm-profile__choices button,
+    &:disabled .pm-profile__interests .pm-profile__choices button {
+      display: inline-block;
+      border-color: var(--pm-red);
+      background: white;
+      padding: 0.7rem 1.1rem;
+      font-size: 1.4rem;
+      line-height: 1.4;
+      font-weight: 400;
+      &[aria-pressed="true"] {
+        background: var(--pm-red);
+        color: white;
+      }
+    }
+    .pm-profile__interests legend {
+      font-size: 2rem;
+    }
   }
   .pm-profile__preferences {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
+  }
+}
+@media (max-width: 355px) {
+  .pm-profile__fields {
+    flex-direction: column;
   }
 }
 

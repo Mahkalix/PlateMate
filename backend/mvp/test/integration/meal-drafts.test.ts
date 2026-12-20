@@ -42,6 +42,12 @@ it("saves private meal drafts, rejects concurrent changes and publishes once wit
           allergens: ["lait"],
           photo: jpeg,
         },
+        {
+          id: randomUUID(),
+          course: "dessert",
+          title: "Salade de fruits",
+          diets: [" Vegan ", "Sans gluten"],
+        },
       ],
       address: {
         street: "Adresse privée de la table",
@@ -70,7 +76,15 @@ it("saves private meal drafts, rejects concurrent changes and publishes once wit
       .set("Authorization", host)
       .expect(200)
   ).body;
-  expect(restored.payload.details.menu[0].title).toBe("Gratin");
+  const expectedMenu = [
+    { title: "Gratin", allergens: ["lait"], diets: [] },
+    {
+      title: "Salade de fruits",
+      allergens: [],
+      diets: ["vegan", "sans gluten"],
+    },
+  ];
+  expect(restored.payload.details.menu).toMatchObject(expectedMenu);
   const visitor = "Bearer " + (await signedIn(api, "guest@example.org")).access;
   await api
     .get(`/me/meal-drafts/${id}`)
@@ -106,6 +120,9 @@ it("saves private meal drafts, rejects concurrent changes and publishes once wit
     (await api.get("/public/explorer").expect(200)).body.items,
   ).toHaveLength(1);
   expect(
+    (await api.get("/public/explorer?diet=vegan").expect(200)).body.items,
+  ).toHaveLength(0);
+  expect(
     (await api.get("/me/meal-drafts").set("Authorization", host).expect(200))
       .body.items,
   ).toEqual([]);
@@ -121,7 +138,7 @@ it("saves private meal drafts, rejects concurrent changes and publishes once wit
       .expect(200)
   ).body;
   expect(detail.mealDescription).toBe("Un repas fait maison");
-  expect(detail.menu[0].allergens).toEqual(["lait"]);
+  expect(detail.menu).toMatchObject(expectedMenu);
   expect(JSON.stringify(detail)).not.toContain("Adresse privée");
   const image = await api
     .get(detail.menu[0].photo.replace(/^\/api/, ""))
@@ -131,6 +148,28 @@ it("saves private meal drafts, rejects concurrent changes and publishes once wit
     .get(`/me/meal-drafts/${id}`)
     .set("Authorization", visitor)
     .expect(404);
+});
+
+it("rejects malformed dish diet tags and unknown dish fields", async () => {
+  const api = client();
+  const auth = "Bearer " + (await signedIn(api)).access;
+  const dish = { id: randomUUID(), course: "main", title: "Gratin" };
+  for (const fields of [
+    { diets: "vegan" },
+    { diets: [" "] },
+    { diets: ["a".repeat(81)] },
+    { diets: Array(25).fill("vegan") },
+    { diets: ["vegan"], safeFor: ["lait"] },
+  ]) {
+    await api
+      .put(`/me/meal-drafts/${randomUUID()}`)
+      .set("Authorization", auth)
+      .send({
+        revision: 0,
+        payload: { details: { menu: [{ ...dish, ...fields }] } },
+      })
+      .expect(422);
+  }
 });
 
 it("validates publication and rejects script images and oversized photos in drafts", async () => {

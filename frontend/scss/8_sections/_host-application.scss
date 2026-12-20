@@ -10,7 +10,6 @@
     height: auto;
   }
   .pm-form-actions img,
-  .pm-upload__icon img,
   .pm-confirmation__icon img {
     width: auto;
     height: auto;
@@ -68,20 +67,24 @@
     }
   }
   &__stripe {
-    width: 100%;
-    color: var(--pm-ink);
-    background: white;
-    font-family: inherit;
-  }
-  &__bank {
-    width: 100%;
-    padding: 1.6rem 1.2rem;
-    border: 1px solid #444754;
-    border-radius: 0.8rem;
-    color: var(--pm-red);
-    text-align: left;
-    background: white;
-    font-size: 1.4rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 1.6rem;
+    padding: 2rem;
+    background: var(--pm-background);
+    border-radius: 1.2rem;
+    font-size: 1.5rem;
+
+    img {
+      flex: none;
+      width: auto;
+      height: auto;
+    }
+
+    p {
+      margin: 0.6rem 0 0;
+      line-height: 1.5;
+    }
   }
   .pm-fees {
     h2 {
