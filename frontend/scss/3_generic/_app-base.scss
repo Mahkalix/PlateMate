@@ -85,44 +85,55 @@ body {
 
 .pm-skip-links {
   position: fixed;
-  inset-block-start: 1rem;
-  inset-inline-start: 1rem;
+  inset-block-start: 0;
+  inset-inline-start: 0;
   z-index: 1000;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  max-inline-size: calc(100% - 2rem);
-  max-block-size: calc(100dvh - 2rem);
+  align-items: center;
+  gap: 1.4rem;
+  max-inline-size: 100%;
+  max-block-size: 100dvh;
   overflow: auto;
-  padding: 0.6rem;
-  border-radius: 1.2rem;
-  background: #fff;
-  color: token.$app-ink;
-  box-shadow: 0 0.4rem 1.6rem rgb(0 0 0 / 18%);
+  padding: 1.4rem 2rem;
+  border-end-end-radius: 1.6rem;
+  background: rgb(0 0 0 / 90%);
+  color: #fff;
   font:
-    700 1.6rem/1.5 "DM Sans Variable",
+    600 1.6rem/1.4 "DM Sans Variable",
     Arial,
     sans-serif;
-  transform: translateY(calc(-100% - 4rem));
+  transform: translateY(-100%);
 
   &:focus-within {
     transform: none;
   }
 
   .pm-skip-link {
-    padding: 1rem 1.2rem;
-    border-radius: 0.8rem;
+    padding: 1.2rem 1.6rem;
+    border-radius: 1rem;
     overflow-wrap: anywhere;
     color: inherit;
     text-decoration: underline;
-    text-underline-offset: 0.3rem;
+    text-underline-offset: 0.15em;
     &:hover,
     &:focus {
-      background: token.$yellow;
+      text-decoration: none;
+      outline: 2px solid currentColor;
+      outline-offset: -2px;
     }
-    &:focus {
-      outline: 3px solid token.$app-ink;
-      outline-offset: -3px;
+  }
+
+  @media (max-width: 500px) {
+    gap: 0.4rem;
+    padding: 1.4rem 0.8rem;
+    font-size: clamp(1.4rem, 4vw, 1.6rem);
+    &:has([href="#home-nav"]) {
+      inline-size: 100%;
+      justify-content: space-between;
+    }
+    .pm-skip-link {
+      padding-inline: clamp(0.4rem, calc(5vw - 1.2rem), 1.2rem);
     }
   }
 }

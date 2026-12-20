@@ -16,18 +16,24 @@ export function SkipLinks({ onMenu }: { onMenu?: () => void }) {
 
   return (
     <nav className="pm-skip-links" aria-label="Liens d’évitement">
-      <a className="pm-skip-link" href="#contenu-principal" onClick={navigate}>
-        Aller au contenu principal
+      <span>Aller vers :</span>
+      {onMenu && (
+        <a className="pm-skip-link" href="#home-nav" onClick={navigate}>
+          Menu
+        </a>
+      )}
+      <a
+        className="pm-skip-link"
+        href="#contenu-principal"
+        aria-label="Contenu principal"
+        onClick={navigate}
+      >
+        Contenu
       </a>
       {onMenu && (
-        <>
-          <a className="pm-skip-link" href="#home-nav" onClick={navigate}>
-            Aller au menu
-          </a>
-          <a className="pm-skip-link" href="#pied-de-page" onClick={navigate}>
-            Aller au pied de page
-          </a>
-        </>
+        <a className="pm-skip-link" href="#pied-de-page" onClick={navigate}>
+          Pied de page
+        </a>
       )}
     </nav>
   );

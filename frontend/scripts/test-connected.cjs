@@ -249,9 +249,11 @@ const backend = createServer(async (req, res) => {
   const startUrl = await ev('window.location.href');
   assert.equal(await ev('document.querySelector(".pm-skip-links").getBoundingClientRect().bottom <= 0'), true);
   await pressKey('Tab', 9);
-  assert.equal(await ev('document.activeElement.textContent.trim()'), 'Aller au contenu principal');
+  assert.equal(await ev('document.activeElement.hash'), '#home-nav');
   assert.deepEqual(await ev('[...document.querySelectorAll(".pm-skip-link")].map(link => link.textContent.trim())'),
-    ['Aller au contenu principal', 'Aller au menu', 'Aller au pied de page']);
+    ['Menu', 'Contenu', 'Pied de page']);
+  await pressKey('Tab', 9);
+  assert.equal(await ev('document.activeElement.hash'), '#contenu-principal');
   assert.equal(await ev('document.activeElement.getBoundingClientRect().top >= 0'), true);
   await pressKey('Enter', 13);
   assert.equal(await ev('document.activeElement.id'), 'contenu-principal');
@@ -266,10 +268,11 @@ const backend = createServer(async (req, res) => {
   await captureAudit('plan-du-site');
   await ev(`document.querySelector('main a[href="#/mentions-legales"]').click()`);
   await until('document.querySelector("main h1")?.textContent === "Mentions légales"');
-  for (const width of [1440,390]) {
+  for (const width of [1440,320,390]) {
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
     await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     await ev('document.querySelector(".pm-skip-link").focus()');
+    await pressKey('Tab', 9);
     await pressKey('Enter', 13);
     assert.equal(await ev('location.hash'), '#/mentions-legales');
     assert.equal(await ev('document.activeElement.id'), 'contenu-principal');
@@ -282,13 +285,12 @@ const backend = createServer(async (req, res) => {
       const {top, left, bottom, right} = link.getBoundingClientRect();
       return top >= 0 && left >= 0 && bottom <= innerHeight && right <= document.documentElement.clientWidth;
     })`), true, 'All skip links visible at ' + width);
-    await pressKey('Tab', 9);
     assert.equal(await ev('document.activeElement.hash'), '#home-nav');
     await pressKey('Enter', 13);
     assert.equal(await ev('document.activeElement === document.querySelector("#home-nav a")'), true);
     assert.equal(await ev('location.hash'), '#/mentions-legales');
     assert.equal(await ev('document.querySelector(".pm-skip-links").getBoundingClientRect().bottom <= 0'), true);
-    if (width === 390) {
+    if (width <= 390) {
       assert.equal(await ev('document.querySelector(".pm-menu-toggle").ariaExpanded'), 'true');
       await pressKey('Escape', 27);
       assert.equal(await ev('document.activeElement.matches(".pm-menu-toggle[aria-expanded=false]")'), true);
@@ -474,6 +476,7 @@ const backend = createServer(async (req, res) => {
   }
   await ev('document.querySelector(\'[aria-label="Catégories suivantes"]\').click()');
   await until('document.querySelector(".pm-explorer__cuisines").scrollLeft > 100');
+  await until('!!document.querySelector(\'[aria-label="Catégories précédentes"]:enabled\')');
   await ev('document.querySelector(\'[aria-label="Catégories précédentes"]\').click()');
   await until('document.querySelector(".pm-explorer__cuisines").scrollLeft <= 1');
   await ev('document.querySelector(".pm-explorer__cuisines").scrollTo({left:10000,behavior:"instant"})');
