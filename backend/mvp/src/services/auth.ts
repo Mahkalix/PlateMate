@@ -50,7 +50,7 @@ export class AuthService {
       .setIssuedAt()
       .setExpirationTime("10m")
       .sign(this.key);
-    return { refresh, accessToken };
+    return { refresh, accessToken, userId: session.user_id };
   }
   async authenticate(header: string | undefined) {
     if (!header?.startsWith("Bearer "))

@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function meal() {
+async function meal(contributionCents = 0) {
   const api = client();
   const host = await signedIn(api, "host-feedback@example.org");
   const guest = await signedIn(api, "guest-feedback@example.org");
@@ -31,6 +31,7 @@ async function meal() {
       .set("Authorization", hostAuth)
       .send({
         title: "Repas test",
+        contributionCents,
         kind: "française",
         ambience: "calme",
         safeFor: ["arachide"],
@@ -67,6 +68,56 @@ const feedback = {
   tags: ["Hôte chaleureux"],
   tipCents: 200,
 };
+
+it("keeps reviews and completion unavailable until the guest pays for a past meal", async () => {
+  const { api, guest, guestAuth, hostAuth, slot, booking } = await meal(500);
+  const afterMeal = async () =>
+    (
+      await api
+        .get(`/me/bookings/${booking}/aftermeal`)
+        .set("Authorization", guestAuth)
+        .expect(200)
+    ).body;
+  const complete = () =>
+    api
+      .patch(`/bookings/${booking}/status`)
+      .set("Authorization", hostAuth)
+      .send({ status: "completed" });
+  const review = () =>
+    api
+      .post(`/bookings/${booking}/feedback`)
+      .set("Authorization", guestAuth)
+      .send({ ...feedback, tipCents: 0 });
+  expect(await afterMeal()).toMatchObject({
+    canReview: false,
+    paymentRequired: false,
+  });
+  await pool.query(
+    "UPDATE context_slots SET starts_at=now()-interval '1 hour' WHERE id=$1",
+    [slot],
+  );
+  expect(await afterMeal()).toMatchObject({
+    canReview: false,
+    paymentRequired: true,
+  });
+  await complete().expect(409, { error: "payment_required" });
+  await review().expect(409, { error: "payment_required" });
+  await pool.query(
+    "INSERT INTO wallet_entries(user_id,kind,cents,reference) VALUES($1,'credit',500,'feedback-credit')",
+    [guest.id],
+  );
+  await api
+    .post(`/bookings/${booking}/payment-intent`)
+    .set("Authorization", guestAuth)
+    .expect(200);
+  expect(await afterMeal()).toMatchObject({
+    canReview: true,
+    paymentRequired: false,
+  });
+  await complete().expect(200);
+  await review().expect(201);
+  expect(await afterMeal()).toMatchObject({ canReview: false, rating: 4 });
+});
 
 it("keeps completion and feedback uncommitted if durable settlement scheduling fails", async () => {
   const { api, guestAuth, slot, booking } = await meal();

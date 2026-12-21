@@ -14,6 +14,7 @@ type FeedbackData = {
   hostName: string;
   slotId: string;
   canReview: boolean;
+  paymentRequired: boolean;
   rating: number | null;
   comment: string | null;
   feedback: { tipCents: number; privateMessage: string } | null;
@@ -251,6 +252,17 @@ function GuestAfterMeal({ id }: { id: string }) {
           )}
           <a className="pm-button pm-button--yellow" href="#/mes-repas/invite">
             Mes repas
+          </a>
+        </section>
+      ) : data.paymentRequired ? (
+        <section className="pm-after__thanks">
+          <h2>Paiement en attente</h2>
+          <p>
+            Réglez votre réservation dans « Mes repas » avant de laisser un
+            avis. Vous disposez de 14 jours après le repas pour le publier.
+          </p>
+          <a href="#/mes-repas/invite" className="pm-history__link">
+            Retrouver mes repas
           </a>
         </section>
       ) : !data.canReview ? (
@@ -547,7 +559,7 @@ function GuestAfterMeal({ id }: { id: string }) {
           {error && <p role="alert">{error}</p>}
         </form>
       )}
-      {attendance === "problem" && !published && (
+      {(attendance === "problem" || data.paymentRequired) && !published && (
         <ReportForm slotId={data.slotId} />
       )}
     </>

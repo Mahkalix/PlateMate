@@ -7,12 +7,12 @@ export class ApiError extends Error {
   }
 }
 
-let accessToken: string | null = null;
+let session: { accessToken: string; userId: string } | null = null;
 let refreshing: Promise<boolean> | null = null;
 let generation = 0;
 export function clearSession() {
   generation++;
-  accessToken = null;
+  session = null;
   window.dispatchEvent(new Event("session-ended"));
 }
 
@@ -26,17 +26,29 @@ export async function refreshSession(): Promise<boolean> {
       headers: { "Content-Type": "application/json" },
       body: "{}",
     });
+    if (generation !== current) return false;
     if (response.status === 401) {
       clearSession();
       return false;
     }
+    if (response.status === 429) throw new ApiError(429, "too_many_requests");
     if (!response.ok)
       throw new ApiError(response.status, "session_unavailable");
     const data = await response.json();
-    if (typeof data.accessToken !== "string")
-      throw new ApiError(502, "invalid_response");
     if (generation !== current) return false;
-    accessToken = data.accessToken;
+    if (
+      typeof data?.accessToken !== "string" ||
+      !data.accessToken ||
+      typeof data.userId !== "string" ||
+      !data.userId
+    )
+      throw new ApiError(502, "invalid_response");
+    // Another tab can replace the shared cookie while this form is open.
+    if (session && session.userId !== data.userId) {
+      clearSession();
+      return false;
+    }
+    session = { accessToken: data.accessToken, userId: data.userId };
     return true;
   })().finally(() => {
     refreshing = null;
@@ -50,29 +62,34 @@ export async function api<T>(
 ): Promise<T> {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw new Error("Invalid API path");
-  if (!accessToken && !(await refreshSession()))
+  const current = generation;
+  if (!session && (current !== 0 || !(await refreshSession())))
     throw new ApiError(401, "unauthorized");
-  const request = () =>
-    fetch(`/api${path}`, {
+  const request = () => {
+    if (!session || current !== generation)
+      throw new ApiError(401, "unauthorized");
+    return fetch(`/api${path}`, {
       ...options,
       credentials: "same-origin",
       cache: "no-store",
       headers: {
         ...(options.body ? { "Content-Type": "application/json" } : {}),
         ...options.headers,
-        Authorization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${session.accessToken}`,
       },
     });
-  const usedToken = accessToken;
+  };
+  let usedSession = session;
   let response = await request();
   if (response.status === 401) {
-    if (accessToken === usedToken && !(await refreshSession()))
+    if (session === usedSession && !(await refreshSession()))
       throw new ApiError(401, "unauthorized");
+    usedSession = session;
     response = await request();
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    if (response.status === 401) clearSession();
+    if (response.status === 401 && session === usedSession) clearSession();
     throw new ApiError(response.status, body.error || "request_failed");
   }
   return response.status === 204 ? (undefined as T) : response.json();
@@ -92,6 +109,8 @@ export function errorMessage(error: unknown): string {
       invalid_input: "Vérifiez les champs du formulaire.",
       host_required: "Créez votre profil hôte pour accéder à cette rubrique.",
       profile_required: "Complétez d’abord votre profil.",
+      profile_unavailable:
+        "Connexion au profil interrompue. Vérifiez vos informations enregistrées avant de réessayer.",
       profile_required_or_already_host:
         "Un profil complet est nécessaire, ou vous êtes déjà hôte. Rechargez votre compte.",
       unauthorized: "Votre session a expiré. Reconnectez-vous.",

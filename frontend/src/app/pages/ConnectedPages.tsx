@@ -48,6 +48,13 @@ type Booking = {
   amountCents: number;
   paymentIntentStatus: string;
 };
+function requiresPayment(booking: Booking) {
+  return (
+    booking.status === "accepted" &&
+    booking.amountCents > 0 &&
+    booking.paymentIntentStatus !== "paid"
+  );
+}
 type Meal = {
   id?: string;
   contextId?: string;
@@ -910,11 +917,7 @@ function MealCard({
         {meal.id && active[0] && (
           <aside className="pm-history__cancellation">
             <h3>
-              {active[0].status === "accepted" &&
-              active[0].amountCents > 0 &&
-              active[0].paymentIntentStatus !== "paid"
-                ? "Ma réservation"
-                : "Annulation"}
+              {requiresPayment(active[0]) ? "Ma réservation" : "Annulation"}
             </h3>
             <BookingActions booking={active[0]} host={false} after={after} />
             {["pending", "accepted"].includes(meal.status || "") && (
@@ -1027,7 +1030,9 @@ function MealCard({
             className="pm-history__link"
             href={`#/apres-repas/invite/${meal.id}`}
           >
-            Noter l’hôte
+            {active[0] && requiresPayment(active[0])
+              ? "Signaler un problème"
+              : "Noter l’hôte"}
           </a>
         ))}
       {!!meal.refundedCents && (
@@ -1042,7 +1047,11 @@ function MealCard({
       {section === "past" && active.length > 0 && (
         <details className="pm-history__manage">
           <summary className="pm-history__link">
-            {host ? "Gérer les réservations" : "Gérer ma réservation"}
+            {host
+              ? "Gérer les réservations"
+              : requiresPayment(active[0])
+                ? "Régler ma réservation"
+                : "Gérer ma réservation"}
           </summary>
           {active.map((booking) => (
             <BookingActions
@@ -1086,7 +1095,10 @@ function Guests({ slotId }: { slotId: string }) {
         </ul>
       )}
       {state.data.pendingRequests > 0 && (
-        <p>{state.data.pendingRequests} demandes en attente.</p>
+        <p>
+          {state.data.pendingRequests} demande
+          {state.data.pendingRequests > 1 ? "s" : ""} en attente.
+        </p>
       )}
     </div>
   );
@@ -1101,6 +1113,7 @@ function BookingActions({
   host: boolean;
   after: () => void;
 }) {
+  const paymentRequired = requiresPayment(b);
   const actions =
     b.status === "pending"
       ? host
@@ -1108,7 +1121,7 @@ function BookingActions({
         : ["cancelled"]
       : b.status === "accepted"
         ? host
-          ? Date.parse(b.startsAt) <= Date.now()
+          ? Date.parse(b.startsAt) <= Date.now() && !paymentRequired
             ? ["completed", "cancelled"]
             : ["cancelled"]
           : ["cancelled"]
@@ -1120,6 +1133,7 @@ function BookingActions({
         {b.partySize} place{b.partySize === 1 ? "" : "s"}
         {host && ` · ${statusLabel[b.status]}`}
       </p>
+      {host && paymentRequired && <p>En attente du paiement de l’invité.</p>}
       {!host && b.paymentIntentStatus === "paid" && (
         <p>
           Paiement enregistré :{" "}
@@ -1185,28 +1199,25 @@ function BookingActions({
         </details>
       )}
       {host && b.status === "accepted" && <SharedAllergies bookingId={b.id} />}
-      {!host &&
-        b.status === "accepted" &&
-        b.paymentIntentStatus !== "paid" &&
-        b.amountCents > 0 && (
-          <ActionForm
-            after={after}
-            success="Paiement enregistré."
-            submitLabel="Payer avec mon portefeuille"
-            submit={() =>
-              api(`/bookings/${b.id}/payment-intent`, { method: "POST" })
-            }
-          >
-            <p>
-              Régler{" "}
-              {(b.amountCents / 100).toLocaleString("fr-FR", {
-                style: "currency",
-                currency: "EUR",
-              })}{" "}
-              avec le solde de votre portefeuille.
-            </p>
-          </ActionForm>
-        )}
+      {!host && paymentRequired && (
+        <ActionForm
+          after={after}
+          success="Paiement enregistré."
+          submitLabel="Payer avec mon portefeuille"
+          submit={() =>
+            api(`/bookings/${b.id}/payment-intent`, { method: "POST" })
+          }
+        >
+          <p>
+            Régler{" "}
+            {(b.amountCents / 100).toLocaleString("fr-FR", {
+              style: "currency",
+              currency: "EUR",
+            })}{" "}
+            avec le solde de votre portefeuille.
+          </p>
+        </ActionForm>
+      )}
     </article>
   );
 }

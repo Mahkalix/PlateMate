@@ -8,7 +8,7 @@ URL locale http://localhost:3001. Corps et erreurs JSON. La réponse d’erreur 
 | GET /auth/register | Navigation du navigateur | 302 vers Universal Login avec écran d’inscription | Public, cookie temporaire HttpOnly et SameSite=Lax |
 | GET /auth/login | Navigation du navigateur | 302 vers la connexion email / mot de passe Auth0 | Public, state, nonce et PKCE S256 |
 | GET /auth/callback | Code à usage unique, state et cookie temporaire du même navigateur | 303 vers APP_ORIGIN avec cookie refresh HttpOnly | 401 si tentative invalide, email non vérifié ou identité hors Database. 409 en cas de collision d’email. Les anciens POST avec mot de passe renvoient 404. |
-| POST /auth/refresh | Cookie refresh | 200 {accessToken} et nouveau cookie | 401 si absent, inconnu, expiré ou déjà consommé |
+| POST /auth/refresh | Cookie refresh | 200 {accessToken,userId} et nouveau cookie. Le client interrompt toute nouvelle tentative si le compte a changé. | 401 si absent, inconnu, expiré ou déjà consommé |
 | GET /me | Authorization Bearer | 200 {id,email} | 401 sans session valide |
 | POST /auth/logout | Authorization Bearer | 204 et suppression du cookie | 401 sans session valide |
 
@@ -31,7 +31,9 @@ Toutes demandent Authorization: Bearer et répondent 401 si la session manque ou
 | GET /me/bookings | view=host ou guest | 200 {items}, historique des statuts et interlocuteur par réservation |
 | POST /bookings | slotId, partySize | 201 {id,status}, 403 pour son contexte, 404 si inaccessible, 409 doublon ou capacité |
 | PATCH /bookings/:id/status | status | 200 {id,status}, 403 pour rôle interdit, 404 si tiers, 409 si transition ou capacité invalide |
-| POST /bookings/:id/payment-intent | — | 200 {paymentIntentStatus:"simulated"}, 404 si réservation non acceptée ou non possédée |
+| POST /bookings/:id/payment-intent | Corps vide | 200 avec paymentIntentStatus égal à paid après débit du portefeuille, simulated pour un repas gratuit. 404 si réservation non acceptée ou non possédée, 409 insufficient_balance si solde insuffisant. |
+| GET /me/bookings/:id/aftermeal | UUID de la réservation | 200 avec canReview et paymentRequired. Pour un repas commencé et une réservation acceptée encore impayée, seul le signalement reste disponible sur cet écran. |
+| POST /bookings/:id/feedback | attendance égal à confirmed, rating de 1 à 5 et commentaire ou tags | 201 après publication. Le délai est de 14 jours à compter du début du repas. Une réservation payante doit être réglée avant la clôture ou la publication (409 payment_required). |
 | GET /conversations | — | 200 {items} résumant les fils de l’appelant |
 | GET /conversations/:peer/messages | UUID du correspondant | 200 {items} ordonnés du plus ancien au plus récent, 404 si profil inconnu |
 | POST /conversations/:peer/messages | body de 1 à 4 000 caractères | 201 {id}, 404 pour destinataire invalide, 409 si émetteur sans profil |

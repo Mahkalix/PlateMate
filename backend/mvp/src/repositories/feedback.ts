@@ -11,6 +11,7 @@ export class Feedback {
     const row = (
       await this.db.query(
         `SELECT b.id,b.status,b.party_size AS "partySize",s.id AS "slotId",s.starts_at AS "startsAt",
+      (b.status='accepted' AND s.starts_at<=now() AND b.amount_cents>0 AND b.payment_intent_status<>'paid') AS "paymentRequired",
       c.title,c.host_id AS "hostId",p.details->>'firstName' AS "hostName",
       r.rating,r.comment,r.details AS criteria,f.payload AS feedback
       FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id
@@ -22,6 +23,7 @@ export class Feedback {
     if (!row) throw new AuthError(404, "not_found");
     row.canReview =
       ["accepted", "completed"].includes(row.status) &&
+      !row.paymentRequired &&
       row.startsAt <= new Date() &&
       Date.now() <= row.startsAt.getTime() + 14 * 86400000 &&
       !row.rating;

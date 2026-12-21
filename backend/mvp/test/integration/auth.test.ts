@@ -71,6 +71,7 @@ it("US02 / Connexion : rotation du refresh et révocation immédiate à la déco
   const api = client();
   const s = await signedIn(api);
   const r = await api.post("/auth/refresh").set("Cookie", s.cookie).expect(200);
+  expect(r.body).toEqual({ accessToken: expect.any(String), userId: s.id });
   expect(r.headers["set-cookie"][0]).toMatch(/HttpOnly/i);
   expect(r.headers["set-cookie"][0]).toMatch(/SameSite=Strict/i);
   await api.post("/auth/refresh").set("Cookie", s.cookie).expect(401);
