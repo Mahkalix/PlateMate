@@ -2,8 +2,9 @@ import { it, expect } from "vitest";
 import { client, signedIn } from "../auth-fixture.js";
 import { profile } from "../profile-fixture.js";
 import { randomUUID } from "node:crypto";
+import { pool } from "../../src/pool.js";
 
-it("saves private meal drafts, rejects concurrent changes and publishes once with its menu", async () => {
+async function setupHost() {
   const api = client();
   const host = "Bearer " + (await signedIn(api)).access;
   await api
@@ -14,6 +15,64 @@ it("saves private meal drafts, rejects concurrent changes and publishes once wit
   const hostId = (
     await api.post("/me/host").set("Authorization", host).send({}).expect(201)
   ).body.hostId;
+  return { api, host, hostId };
+}
+
+it("keeps a cleared draft price unset and requires an explicit price, including zero, to publish", async () => {
+  const { api, host } = await setupHost();
+  const path = `/me/meal-drafts/${randomUUID()}`;
+  const payload = {
+    title: "Dîner",
+    kind: "française",
+    ambience: "calme",
+    safeFor: [],
+    supportedDiets: [],
+    details: {
+      description: "Repas partagé",
+      menu: [{ id: randomUUID(), course: "main", title: "Gratin" }],
+      address: {
+        street: "1 rue du Test",
+        postalCode: "38000",
+        city: "Grenoble",
+      },
+    },
+  };
+  const save = (revision: number, contributionCents?: number) =>
+    api
+      .put(path)
+      .set("Authorization", host)
+      .send({ revision, payload: { ...payload, contributionCents } })
+      .expect(200);
+  const read = async () =>
+    (await api.get(path).set("Authorization", host).expect(200)).body.payload;
+  const publish = (revision: number) =>
+    api
+      .post(`${path}/publish`)
+      .set("Authorization", host)
+      .send({
+        revision,
+        slots: [{ startsAt: "2099-01-01T18:00:00Z", capacity: 4 }],
+      });
+
+  await save(0);
+  expect(await read()).not.toHaveProperty("contributionCents");
+  await save(1, 1250);
+  expect((await read()).contributionCents).toBe(1250);
+  await save(2);
+  await publish(3).expect(422);
+  expect(await read()).not.toHaveProperty("contributionCents");
+  await save(3, 0);
+  expect((await read()).contributionCents).toBe(0);
+  const { body } = await publish(4).expect(201);
+  const result = await pool.query(
+    "SELECT contribution_cents FROM contexts WHERE id=$1",
+    [body.id],
+  );
+  expect(result.rows[0].contribution_cents).toBe(0);
+});
+
+it("saves private meal drafts, rejects concurrent changes and publishes once with its menu", async () => {
+  const { api, host, hostId } = await setupHost();
   const id = randomUUID();
   const jpeg =
     "data:image/jpeg;base64," +
@@ -138,6 +197,7 @@ it("saves private meal drafts, rejects concurrent changes and publishes once wit
       .expect(200)
   ).body;
   expect(detail.mealDescription).toBe("Un repas fait maison");
+  expect(detail.contributionCents).toBe(2000);
   expect(detail.menu).toMatchObject(expectedMenu);
   expect(JSON.stringify(detail)).not.toContain("Adresse privée");
   const image = await api
@@ -173,14 +233,7 @@ it("rejects malformed dish diet tags and unknown dish fields", async () => {
 });
 
 it("validates publication and rejects script images and oversized photos in drafts", async () => {
-  const api = client();
-  const auth = "Bearer " + (await signedIn(api)).access;
-  await api
-    .put("/me/profile")
-    .set("Authorization", auth)
-    .send(profile)
-    .expect(200);
-  await api.post("/me/host").set("Authorization", auth).send({}).expect(201);
+  const { api, host: auth } = await setupHost();
   const id = randomUUID();
   await api
     .put(`/me/meal-drafts/${id}`)

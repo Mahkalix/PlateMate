@@ -24,7 +24,10 @@ Toutes demandent Authorization: Bearer et répondent 401 si la session manque ou
 | GET /explorer | language, ambience, diet, kind facultatifs. offset ≥ 0, limit de 1 à 50 | 200 {items,total,nextOffset}. Liste vide autorisée |
 | GET /profiles/:host/contexts/:context | deux UUID | 200 carte, informations publiques, points communs autorisés et créneaux. 404 absent ou incompatible |
 | POST /me/host | {} | 201 {hostId}, 409 si profil absent ou déjà hôte |
-| POST /me/contexts | title, kind, ambience, safeFor[], supportedDiets[], slots[{startsAt,capacity}] | 201 {id}, 403 si non hôte, 422 pour date passée ou doublée |
+| POST /me/contexts | title, kind, ambience, safeFor[], supportedDiets[], slots[{startsAt,capacity}], contributionCents facultatif (0 par défaut) | 201 {id}, 403 si non hôte, 422 pour date passée ou doublée |
+| PUT /me/meal-drafts/:id | revision, payload avec contributionCents facultatif (entier de 0 à 100000) | 200 {id,revision}. Omettre le tarif efface toute valeur précédente. |
+| GET /me/meal-drafts/:id | UUID du brouillon | 200 {id,revision,payload}. Le champ contributionCents est absent si le tarif reste à définir. |
+| POST /me/meal-drafts/:id/publish | revision, slots[{startsAt,capacity}] | 201 {id}. Le tarif du brouillon est obligatoire (0 pour un repas gratuit). En son absence, réponse 422 et brouillon conservé. |
 | GET /me/bookings | view=host ou guest | 200 {items}, historique des statuts et interlocuteur par réservation |
 | POST /bookings | slotId, partySize | 201 {id,status}, 403 pour son contexte, 404 si inaccessible, 409 doublon ou capacité |
 | PATCH /bookings/:id/status | status | 200 {id,status}, 403 pour rôle interdit, 404 si tiers, 409 si transition ou capacité invalide |

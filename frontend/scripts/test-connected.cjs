@@ -785,12 +785,28 @@ const backend = createServer(async (req, res) => {
     }
   })()`);
   await until('document.querySelectorAll(".pm-photo-input > img").length === 2');
-  await ev('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Enregistrer le brouillon")).click()');
-  await until('document.body.textContent.includes("Brouillon enregistré")');
-  await go('mes-repas/hote');
-  await until('!!document.querySelector(\'a[href^="#/creer-repas/"]\')');
-  await ev('document.querySelector(\'a[href^="#/creer-repas/"]\').click()');
-  await until('document.querySelector("[name=title]")?.value === "Repas publié"');
+  for (const [price, cents] of [['', undefined], ['0', 0], ['25.5', 2550]]) {
+    await ev(`{
+      const input = document.querySelector('[name=contribution]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(price)});
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }`);
+    await ev('[...document.querySelectorAll("button")].find(button=>button.textContent.includes("Enregistrer le brouillon")).click()');
+    await until('document.body.textContent.includes("Brouillon enregistré")');
+    assert.equal(mealDraft.payload.contributionCents, cents, 'draft must distinguish a cleared price from a free meal');
+    await go('mes-repas/hote');
+    await until('!!document.querySelector(\'a[href^="#/creer-repas/"]\')');
+    await ev('document.querySelector(\'a[href^="#/creer-repas/"]\').click()');
+    await until('document.querySelector("[name=title]")?.value === "Repas publié"');
+    assert.equal(await ev('document.querySelector("[name=contribution]").value'), price);
+    assert.equal(await ev('document.querySelector("[name=contribution]").checkValidity()'), cents !== undefined);
+    if (cents === undefined) {
+      await ev('document.querySelector(".pm-create__policy input").click()');
+      await ev('document.querySelector(".pm-create__layout").requestSubmit()');
+      await until('document.activeElement?.name === "contribution"');
+      assert.equal(publicationCount, 0, 'a draft without a price cannot be published');
+    }
+  }
   assert.equal(await ev('document.querySelector(".pm-create__dish input").value'), 'Gratin maison');
   assert.equal(await ev('document.querySelectorAll(".pm-photo-input > img").length'), 2);
   for (const width of [1440,390]) {
