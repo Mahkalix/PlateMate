@@ -142,18 +142,22 @@ export function walletRoutes(db: pg.Pool, auth: RequestHandler) {
     if (!account) {
       account = await provisionConnectAccount(db, stripe, host);
     }
-    const link = await stripe.accountLinks.create({
-      account,
-      type: "account_onboarding",
-      return_url: new URL(
-        returnTo === "application" ? "/#/candidature" : "/#/portefeuille/hote",
-        origin,
-      ).href,
-      refresh_url: new URL(
-        returnTo === "application" ? "/#/candidature" : "/#/portefeuille/hote",
-        origin,
-      ).href,
-    });
+    const destination = new URL(
+      returnTo === "application" ? "/#/candidature" : "/#/portefeuille/hote",
+      origin,
+    ).href;
+    let link: Stripe.AccountLink;
+    try {
+      link = await stripe.accountLinks.create({
+        account,
+        type: "account_onboarding",
+        return_url: destination,
+        refresh_url: destination,
+      });
+    } catch (error) {
+      if (!(error instanceof Stripe.errors.StripeError)) throw error;
+      throw new AuthError(503, "stripe_onboarding_unavailable");
+    }
     await scheduleHostSettlements(db, host);
     res.json({ url: link.url });
   });
@@ -203,7 +207,9 @@ export function stripeWebhook(db: pg.Pool, connect: boolean): RequestHandler {
     }
     if (
       connect &&
-      (event.type === "payout.paid" || event.type === "payout.failed")
+      (event.type === "payout.paid" ||
+        event.type === "payout.failed" ||
+        event.type === "payout.canceled")
     ) {
       const p = event.data.object;
       await db.query(

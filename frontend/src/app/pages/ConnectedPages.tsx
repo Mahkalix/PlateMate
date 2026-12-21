@@ -1,4 +1,5 @@
 import { ExplorerPage } from "./ExplorerPage";
+import { AccountData } from "./AccountData";
 import {
   useCallback,
   useEffect,
@@ -425,6 +426,7 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
                 </section>
               ))}
           </ProfileDetails>
+          <AccountData />
         </div>
       </div>
     </Shell>
@@ -470,6 +472,12 @@ function TableForm() {
   const [saved, setSaved] = useState(false);
   const fields = useRef<HTMLDivElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (editing) fields.current?.querySelector("input")?.focus();
+    else if (wasEditing.current) edit.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
   const collapsed = !editing;
   if (!state.data)
     return <LoadState error={state.error} retry={state.reload} />;
@@ -508,9 +516,6 @@ function TableForm() {
               onClick={() => {
                 setSaved(false);
                 setEditing(true);
-                requestAnimationFrame(() =>
-                  fields.current?.querySelector("input")?.focus(),
-                );
               }}
             >
               <img src="/account/ce5a3.svg" alt="" />
@@ -546,16 +551,12 @@ function TableForm() {
             setSavedTable(table);
             setSaved(true);
             setEditing(false);
-            requestAnimationFrame(() => edit.current?.focus());
           }}
         >
           <button
             type="button"
             className="pm-history__link"
-            onClick={() => {
-              setEditing(false);
-              requestAnimationFrame(() => edit.current?.focus());
-            }}
+            onClick={() => setEditing(false)}
           >
             Annuler la modification
           </button>
@@ -931,7 +932,10 @@ function MealCard({
       </article>
     );
   return (
-    <article className="pm-history__row" id={`meal-${meal.slotId}`}>
+    <article
+      className="pm-history__row"
+      id={host ? `meal-${meal.slotId}` : `booking-${meal.id}`}
+    >
       <div
         className={
           host && section === "upcoming" ? "pm-history__meal" : undefined
@@ -1015,26 +1019,30 @@ function MealCard({
       {!host &&
         section === "past" &&
         meal.id &&
-        ["accepted", "completed"].includes(meal.status || "") &&
-        (meal.myRating ? (
-          <span
-            className="pm-history__rating"
-            aria-label={`Votre note : ${meal.myRating} sur 5`}
-          >
-            {Array.from({ length: meal.myRating }, (_, i) => (
-              <img key={i} src="/account/6c36e.svg" alt="" />
-            ))}
-          </span>
-        ) : (
-          <a
-            className="pm-history__link"
-            href={`#/apres-repas/invite/${meal.id}`}
-          >
-            {active[0] && requiresPayment(active[0])
-              ? "Signaler un problème"
-              : "Noter l’hôte"}
-          </a>
-        ))}
+        ["accepted", "completed"].includes(meal.status || "") && (
+          <>
+            {meal.myRating && (
+              <span
+                className="pm-history__rating"
+                aria-label={`Votre note : ${meal.myRating} sur 5`}
+              >
+                {Array.from({ length: meal.myRating }, (_, i) => (
+                  <img key={i} src="/account/6c36e.svg" alt="" />
+                ))}
+              </span>
+            )}
+            <a
+              className="pm-history__link"
+              href={`#/apres-repas/invite/${meal.id}`}
+            >
+              {meal.myRating
+                ? "Bilan et signalement"
+                : active[0] && requiresPayment(active[0])
+                  ? "Signaler un problème"
+                  : "Noter l’hôte"}
+            </a>
+          </>
+        )}
       {!!meal.refundedCents && (
         <span className="pm-history__refund">
           Remboursé{" "}

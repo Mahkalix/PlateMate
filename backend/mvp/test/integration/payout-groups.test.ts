@@ -61,7 +61,32 @@ async function fixture() {
         [host.id],
       )
     ).rows;
-  return { api, host, auth, stripe, payout, add, request, due, rows };
+  vi.stubEnv("STRIPE_CONNECT_WEBHOOK_SECRET", "whsec_group");
+  async function deliver(
+    type: string,
+    account = "acct_group",
+    payoutId = "po_group",
+  ) {
+    const payload = JSON.stringify({
+      type,
+      livemode: false,
+      account,
+      data: { object: { id: payoutId } },
+    });
+    await api
+      .post("/stripe/connect/webhook")
+      .set("Content-Type", "application/json")
+      .set(
+        "Stripe-Signature",
+        stripe.webhooks.generateTestHeaderString({
+          payload,
+          secret: "whsec_group",
+        }),
+      )
+      .send(payload)
+      .expect(200);
+  }
+  return { api, host, auth, stripe, payout, add, request, due, rows, deliver };
 }
 
 it("keeps sub-minimum earnings available and groups them into one payout with concurrent requests and workers", async () => {
@@ -92,35 +117,81 @@ it("keeps sub-minimum earnings available and groups them into one payout with co
       (r) => r.state === "processing" && r.payout_id === "po_group",
     ),
   ).toBe(true);
-  vi.stubEnv("STRIPE_CONNECT_WEBHOOK_SECRET", "whsec_group");
-  const deliver = async (account: string) => {
-    const payload = JSON.stringify({
-      type: "payout.paid",
-      livemode: false,
-      account,
-      data: { object: { id: "po_group" } },
-    });
-    await f.api
-      .post("/stripe/connect/webhook")
-      .set("Content-Type", "application/json")
-      .set(
-        "Stripe-Signature",
-        f.stripe.webhooks.generateTestHeaderString({
-          payload,
-          secret: "whsec_group",
-        }),
-      )
-      .send(payload)
-      .expect(200);
-  };
-  await deliver("acct_other");
+  await f.deliver("payout.paid", "acct_other");
   expect((await f.rows()).every((r) => r.state === "processing")).toBe(true);
-  await deliver("acct_group");
-  await deliver("acct_group");
+  await f.deliver("payout.paid");
+  await f.deliver("payout.paid");
   expect((await f.rows()).every((r) => r.state === "paid")).toBe(true);
   await f.request().expect(202, { queuedCents: 0 });
   expect(f.payout).toHaveBeenCalledTimes(1);
 });
+
+it.each(["payout.failed", "payout.canceled", "poll-canceled"])(
+  "allows a single manual retry after %s without repeating transfers",
+  async (outcome) => {
+    const f = await fixture();
+    const first = await f.add();
+    const second = await f.add();
+    const transfer = vi
+      .spyOn(f.stripe.transfers, "create")
+      .mockRejectedValue(new Error("unexpected transfer"));
+    await pool.query(
+      "UPDATE settlements SET transfer_id='tr_' || booking_id::text WHERE host_id=$1",
+      [f.host.id],
+    );
+    await f.request().expect(202, { queuedCents: 170 });
+    await settleNext(pool, first);
+    await f.due();
+    await settleNext(pool, first);
+    if (outcome === "poll-canceled") {
+      vi.mocked(f.stripe.payouts.retrieve).mockResolvedValue({
+        status: "canceled",
+      } as never);
+      await f.due();
+      await settleNext(pool, first);
+      await settleNext(pool, second);
+    } else {
+      if (outcome === "payout.failed") await f.deliver("payout.paid");
+      await f.deliver(outcome);
+    }
+    await f.due();
+    await settleNext(pool, first);
+    expect((await f.rows()).every((r) => r.state === "failed")).toBe(true);
+    expect(f.payout).toHaveBeenCalledTimes(1);
+    vi.mocked(f.stripe.balance.retrieve).mockResolvedValueOnce({
+      available: [{ currency: "eur", amount: 0 }],
+    } as never);
+    await f.request().expect(202, { queuedCents: 0 });
+    const status = await f.api
+      .get("/me/host/payout-account")
+      .set("Authorization", f.auth)
+      .expect(200);
+    expect(status.body.availableCents).toBe(170);
+    await f.request().expect(202, { queuedCents: 170 });
+    await f.request().expect(202, { queuedCents: 0 });
+    f.payout.mockResolvedValueOnce({ id: "po_retry" } as never);
+    await settleNext(pool, first);
+    await f.due();
+    await settleNext(pool, first);
+    expect(f.payout).toHaveBeenCalledTimes(2);
+    expect(f.payout.mock.calls[1][1]?.idempotencyKey).not.toBe(
+      f.payout.mock.calls[0][1]?.idempotencyKey,
+    );
+    await f.deliver("payout.failed");
+    await f.deliver("payout.paid");
+    expect(
+      (await f.rows()).every(
+        (r) =>
+          r.state === "processing" &&
+          r.payout_id === "po_retry" &&
+          r.transfer_id === "tr_" + r.booking_id,
+      ),
+    ).toBe(true);
+    await f.deliver("payout.paid", "acct_group", "po_retry");
+    expect((await f.rows()).every((r) => r.state === "paid")).toBe(true);
+    expect(transfer).not.toHaveBeenCalled();
+  },
+);
 
 it.each(["insufficient", "network", "provider"])(
   "recovers transfers after %s while preserving idempotency after uncertain outcomes",

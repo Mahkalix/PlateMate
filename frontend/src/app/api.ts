@@ -146,6 +146,8 @@ export function errorMessage(error: unknown): string {
         "Vous avez déjà une demande pour ce créneau. Consultez Mes repas.",
       profile_consent_required:
         "Autorisez d’abord le traitement de vos préférences alimentaires dans votre profil.",
+      financial_operation_pending:
+        "Une opération financière est en cours. Vérifiez vos réservations et votre portefeuille avant de réessayer de supprimer votre compte.",
       booking_no_longer_eligible:
         "Les préférences alimentaires de l’invité ne sont plus compatibles avec ce repas.",
       too_many_requests: "Trop de demandes. Réessayez dans une minute.",

@@ -117,6 +117,46 @@ it.each([
     ).toEqual([{ account: "acct_recovered" }]);
   },
 );
+it("retries an unavailable onboarding link without creating another account", async () => {
+  const api = client();
+  const { access } = await signedIn(api, "host-link@pay.test");
+  const auth = "Bearer " + access;
+  await api
+    .put("/me/profile")
+    .set("Authorization", auth)
+    .send(profile)
+    .expect(200);
+  await api.post("/me/host").set("Authorization", auth).send({}).expect(201);
+  const stripe = new Stripe("sk_test_fixture");
+  vi.spyOn(gateway, "testStripe").mockReturnValue(stripe);
+  vi.stubEnv("APP_ORIGIN", "https://app.example.org");
+  const create = vi
+    .spyOn(stripe.accounts, "create")
+    .mockResolvedValue({ id: "acct_link" } as never);
+  const links = vi
+    .spyOn(stripe.accountLinks, "create")
+    .mockRejectedValueOnce(
+      new Stripe.errors.StripeConnectionError({
+        type: "api_error",
+        message: "Connection lost",
+      }),
+    )
+    .mockResolvedValue({ url: "https://connect.stripe.test/start" } as never);
+  const open = () =>
+    api
+      .post("/me/host/onboarding")
+      .set("Authorization", auth)
+      .send({ returnTo: "application" });
+  await open().expect(503, { error: "stripe_onboarding_unavailable" });
+  await open().expect(200, { url: "https://connect.stripe.test/start" });
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(links).toHaveBeenLastCalledWith({
+    account: "acct_link",
+    type: "account_onboarding",
+    return_url: "https://app.example.org/#/candidature",
+    refresh_url: "https://app.example.org/#/candidature",
+  });
+});
 it("US17 US18 / Portefeuille et Réservations : recharge signée, débit unique, remboursement et virement après le repas", async () => {
   const api = client(),
     stripe = new Stripe("sk_test_fixture");

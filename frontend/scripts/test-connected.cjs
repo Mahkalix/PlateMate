@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const origin = 'http://127.0.0.1:4197';
 let profile = null, loggedIn = false, booking = null, shared = false, failure = false;
+let exportRequests = 0, deleteRequests = 0, logoutRequests = 0, financialOperationPending = true;
 let bookingRejectionGate, bookingConflict = false;
 let reviewQuery, bookingAttempts = 0;
 let emptyCatalogue = false;
@@ -64,7 +65,20 @@ const backend = createServer(async (req, res) => {
     const limit = Number(url.searchParams.get('limit'));
     return send({items:items.slice(0,limit),total:items.length,nextOffset:items.length > limit ? limit : null});
   }
+  if (route === '/auth/logout') logoutRequests++;
   if (req.headers.authorization !== 'Bearer fixture-token' || !loggedIn) return send({ error: 'unauthorized' }, 401);
+  if (route === '/me/export' && req.method === 'GET') {
+    exportRequests++;
+    return send({ id:'fixture-user', email:'test@example.invalid', profile });
+  }
+  if (route === '/me/account' && req.method === 'DELETE') {
+    deleteRequests++;
+    assert.deepEqual(body, { confirm:true });
+    if (financialOperationPending) return send({ error:'financial_operation_pending' },409);
+    loggedIn = false;
+    res.writeHead(204, { 'Set-Cookie':'refresh=; Max-Age=0; Path=/auth/refresh' }).end();
+    return;
+  }
   const hostRequest = hostRequests.find(request=>route===`/bookings/${request.id}/status`);
   if(hostRequest && req.method==='PATCH') { hostRequest.status=body.status;return send(hostRequest); }
   if(hostRequests.some(request=>route===`/bookings/${request.id}/shared-allergies`)) return send({allergies:null});
@@ -207,13 +221,16 @@ const backend = createServer(async (req, res) => {
   const captureAudit = async name => {
     await until('document.readyState === "complete"');
     await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-    for (const width of [1440,390]) {
-      await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+    for (const width of [1440,320,390]) {
+      const narrowMobile = width === 320;
+      await cmd('Emulation.setDeviceMetricsOverride',{width,height:narrowMobile ? 680 : 1000,deviceScaleFactor:narrowMobile ? 2 : 1,mobile:narrowMobile});
       await ev('document.fonts.ready.then(() => true)');
       await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       await ev('[...document.images].forEach(image => image.loading="eager")');
       await until('[...document.images].every(image => image.complete && image.naturalWidth > 0)');
+      if (narrowMobile) assert.equal(await ev('document.documentElement.clientWidth'),width,name + ' mobile viewport');
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,name + ' at ' + width);
+      if (narrowMobile) continue;
       if (name === 'home' && width === 390) {
         assert.equal(await ev(`(() => {
           const cards = [...document.querySelectorAll(".pm-featured .pm-table-card")].map(e=>e.getBoundingClientRect());
@@ -729,18 +746,23 @@ const backend = createServer(async (req, res) => {
   await go('mon-profil/hote');
   await until('!!document.querySelector(".pm-profile__table-summary .pm-profile__edit")');
   assert.equal(await ev('document.querySelector("[name=tableLanguages]").getClientRects().length'),0);
-  await ev('document.querySelector(".pm-profile__table-summary .pm-profile__edit").click()');
+  await ev('document.querySelector(".pm-profile__table-summary .pm-profile__edit").focus()');
+  await pressKey('Enter', 13);
   await until('document.activeElement?.name==="specialties"');
   await ev('document.querySelector("[name=specialties]").value="Libanaise, mezze";document.querySelector("[name=supportedDiets]").value="Végétarien, sans lactose"');
-  await ev('document.querySelector("[name=tableLanguages]").value="français"; document.querySelector("[name=tableLanguages]").form.requestSubmit()');
+  await ev('document.querySelector("[name=tableLanguages]").value="français"');
+  await pressKey('Enter', 13);
   await until('document.querySelector(".pm-profile__table-summary [role=status]")?.textContent === "Enregistré."');
   await until('document.activeElement === document.querySelector(".pm-profile__table-summary .pm-profile__edit")');
   assert.equal(await ev('document.querySelector(".pm-profile__table-summary").textContent.includes("mezze")'),true);
   assert.deepEqual(table.languages, ['français']);
   assert.equal(await ev('document.querySelector(".pm-profile__completion progress")?.value'),100);
-  await ev('document.querySelector(".pm-profile__table-summary .pm-profile__edit").click()');
+  await pressKey('Enter', 13);
   await until('document.activeElement?.name==="specialties"');
-  await ev('document.querySelector("[name=specialties]").value="Autre";document.querySelector(".pm-profile__table button.pm-history__link").click()');
+  await ev('document.querySelector("[name=specialties]").value="Autre"');
+  await pressKey('Tab', 9, 8);
+  assert.equal(await ev('document.activeElement.matches(".pm-profile__table button.pm-history__link")'), true);
+  await pressKey('Enter', 13);
   await until('document.activeElement === document.querySelector(".pm-profile__table-summary .pm-profile__edit")');
   assert.equal(await ev('document.querySelector(".pm-profile__table-summary").textContent.includes("mezze")'),true);
   await go('creer-repas');
@@ -970,7 +992,9 @@ const backend = createServer(async (req, res) => {
   assert.ok(messages[0].readAt,'opening the conversation acknowledges incoming messages');
   assert.equal(await ev('document.querySelector(".pm-messages__message.is-mine time").textContent.includes("Lu")'),false);
   messages.at(-1).readAt=new Date().toISOString();
+  messages.push({id:'3',senderId:hostId,body:'Réponse de la table',createdAt:new Date().toISOString(),readAt:null});
   await ev('document.querySelector(".pm-messages__thread header button").click()');
+  await until('document.querySelector(".pm-messages__preview")?.textContent === "Réponse de la table"');
   await until('document.querySelector(".pm-messages__message.is-mine time")?.textContent.includes("Lu")');
   await until('document.querySelector(".pm-messages__tabs button[aria-pressed=true]").textContent === "Envoyés"');
   await captureAudit('messages-context');
@@ -1023,9 +1047,12 @@ const backend = createServer(async (req, res) => {
   }`);
   await until('document.body.textContent.includes("Aucun repas ne correspond")');
   await ev('document.querySelector("#wallet-filters button").click()');
+  walletStates[1] = 'failed';
   payoutAvailableCents = 85;
   await ev('document.querySelector(".pm-wallet__history-heading .pm-history__link").click()');
   await until('document.body.textContent.includes("Le minimum de versement est de 1 €")');
+  await until('document.body.textContent.includes("Échec du versement")');
+  assert.equal(await ev('document.querySelector(".pm-wallet__balance--0 strong").textContent.includes("256,15")'),true,'failed payout remains pending until available');
   assert.equal(await ev('document.querySelector(".pm-wallet__balance--1 button").disabled'),true);
   assert.equal(payoutRequested,false);
   payoutAvailableCents = 6375;
@@ -1034,6 +1061,7 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-wallet__balance--1 button").click()');
   await until('document.body.textContent.includes("Le versement de")');
   assert.equal(payoutRequested,true);
+  walletStates[1] = 'transferred';
   await ev('document.querySelector(".pm-wallet__filter-button").click()');
   await cmd('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:1,mobile:false});
   reviewNeedsPayment = true;
@@ -1099,6 +1127,13 @@ const backend = createServer(async (req, res) => {
   await until('document.body.textContent.includes("Merci pour votre avis")');
   assert.equal(submittedFeedback.rating,4);
   assert.equal(submittedFeedback.tipCents,200);
+  await ev('document.querySelector(".pm-after__followup button").click()');
+  await until('!!document.querySelector(".pm-after__report textarea")');
+  assert.equal(await ev('document.querySelector(".pm-after__followup a").hash'), '#/messages/' + hostId);
+  assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0);
+  await cmd('Page.reload');
+  await until('!!document.querySelector(".pm-after__followup button")');
+  assert.equal(await ev('!!document.querySelector(".pm-after__form")'), false);
   await go('apres-repas/hote/' + slotId);
   await until('document.body.textContent.includes("Votre repas, c’est fait")');
   for (const width of [1440,390]) {
@@ -1327,6 +1362,61 @@ const backend = createServer(async (req, res) => {
   await until('document.body.textContent.includes("Vérifiez votre adresse e-mail")');
   assert.equal(await ev('window.location.search'),'');
   assert.equal(await ev(`document.querySelector('.pm-login a[href="/auth/login"]').textContent.trim()`),'Se connecter');
-  console.log('PASS: protected route, cookie refresh, profile persistence, host application/drafts/consent/return intent, explorer, booking, private consent, cancellation, responsive layout, error recovery, logout (API fixture).');
+  await ev(`document.querySelector('.pm-login a[href="/auth/login"]').click()`);
+  await until('!!document.querySelector("#accueil [aria-controls=account-navigation]")');
+  await go('mon-profil/invite');
+  await until('!!document.querySelector(".pm-account-data")');
+  await cmd('Emulation.setDeviceMetricsOverride',{width:320,height:680,deviceScaleFactor:2,mobile:true});
+  await ev(`{
+    const createURL = URL.createObjectURL;
+    let download;
+    URL.createObjectURL = blob => {
+      download = blob;
+      return createURL(blob);
+    };
+    document.addEventListener('click', async function intercept(event) {
+      const link = event.target;
+      if (!link.matches('a[download]')) return;
+      event.preventDefault();
+      document.removeEventListener('click',intercept);
+      URL.createObjectURL = createURL;
+      window.testExport = {name:link.download, type:download.type, data:JSON.parse(await download.text())};
+    });
+    const button = document.querySelector('.pm-account-data button');
+    button.click(); button.click();
+  }`);
+  await until('!!window.testExport');
+  assert.equal(exportRequests,1);
+  assert.deepEqual(await ev('window.testExport'), {name:'platemate.json',type:'application/json',data:{id:'fixture-user',email:'test@example.invalid',profile}});
+  await ev('document.querySelector(".pm-account-data button[aria-expanded]").focus()');
+  await pressKey('Enter',13);
+  await until('document.activeElement?.name==="deleteConfirmation"');
+  assert.equal(await ev('document.querySelector("#account-deletion-warning strong").textContent'),'test@example.invalid');
+  assert.equal(await ev('document.documentElement.scrollWidth'),320);
+  await cmd('Input.insertText',{text:'supprimer'});
+  assert.equal(await ev('document.querySelector(".pm-account-data [type=submit]").disabled'),true);
+  await pressKey('Escape',27);
+  await until('document.activeElement.matches(".pm-account-data button[aria-expanded=false]")');
+  await pressKey('Enter',13);
+  await until('document.activeElement?.name==="deleteConfirmation" && !document.activeElement.value');
+  assert.equal(deleteRequests,0);
+  await cmd('Input.insertText',{text:'SUPPRIMER'});
+  await pressKey('Enter',13);
+  await until('document.querySelector(".pm-account-data [role=alert]")?.textContent.includes("opération financière")');
+  assert.equal(deleteRequests,1);
+  assert.equal(loggedIn,true);
+  assert.equal(await ev('document.querySelector(".pm-account-data [type=submit]").disabled'),true);
+  financialOperationPending = false;
+  const previousLogouts = logoutRequests;
+  await ev('document.querySelector("[name=deleteConfirmation]").focus()');
+  await cmd('Input.insertText',{text:'SUPPRIMER'});
+  await ev('{const button=document.querySelector(".pm-account-data [type=submit]");button.click();button.click();}');
+  await until('window.location.hash==="#accueil" && !!document.querySelector("#accueil")');
+  assert.equal(deleteRequests,2);
+  assert.equal(logoutRequests,previousLogouts);
+  assert.equal(loggedIn,false);
+  await go('mon-profil/invite');
+  await until('document.body.textContent.includes("Connectez-vous pour continuer")');
+  console.log('PASS: protected route, cookie refresh, profile persistence, host application/drafts/consent/return intent, explorer, booking, private consent, cancellation, responsive layout, error recovery, logout, account export and deletion (API fixture).');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { ws?.close(); browser?.kill(); web?.kill(); backend.closeAllConnections(); backend.close(); });
 

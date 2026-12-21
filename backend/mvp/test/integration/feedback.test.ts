@@ -267,6 +267,29 @@ it("publishes feedback, a private message and a full-value tip once when submiss
     .expect(404);
 });
 
+it("rejette les caractères nuls des messages privés, avis et signalements avant écriture", async () => {
+  const { api, guestAuth, slot, booking } = await meal();
+  await pool.query(
+    "UPDATE context_slots SET starts_at=now()-interval '1 hour' WHERE id=$1",
+    [slot],
+  );
+  for (const patch of [
+    { comment: "Merci\0!" },
+    { privateMessage: "Encore\0merci" },
+  ]) {
+    await api
+      .post("/bookings/" + booking + "/feedback")
+      .set("Authorization", guestAuth)
+      .send({ ...feedback, tipCents: 0, ...patch })
+      .expect(422);
+  }
+  await api
+    .post("/me/slots/" + slot + "/report")
+    .set("Authorization", guestAuth)
+    .send({ reason: "Incident\0pendant le repas." })
+    .expect(422);
+});
+
 it("rolls back the review and message on insufficient balance and records an owner-only problem report", async () => {
   const { api, guestAuth, hostAuth, slot, booking } = await meal();
   await pool.query(
@@ -305,6 +328,23 @@ it("rolls back the review and message on insufficient balance and records an own
       .send({ reason: "Un problème est survenu pendant le repas." });
   const id = (await report().expect(201)).body.id;
   expect((await report().expect(201)).body.id).toBe(id);
+  const reason = "Un autre problème signalé par l’invité.";
+  await api
+    .post("/me/slots/" + slot + "/report")
+    .set("Authorization", guestAuth)
+    .send({ reason })
+    .expect(201);
+  for (const [auth, expected] of [
+    [guestAuth, reason],
+    [hostAuth, "Un problème est survenu pendant le repas."],
+  ]) {
+    const data = (
+      await api.get("/me/export").set("Authorization", auth).expect(200)
+    ).body;
+    expect(data.mealReports).toEqual([
+      { slotId: slot, reason: expected, createdAt: expect.any(String) },
+    ]);
+  }
   const other =
     "Bearer " + (await signedIn(api, "outsider-feedback@example.org")).access;
   await api

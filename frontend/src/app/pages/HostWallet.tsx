@@ -191,6 +191,7 @@ export function HostSettlements() {
       "processing",
       "payout_requested",
       "transferred",
+      "failed",
     ]) - (available || 0),
   );
   return (

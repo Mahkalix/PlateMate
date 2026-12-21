@@ -26,7 +26,12 @@ export class SocialRepository {
         [me, peer],
       ),
       this.db.query(
-        `SELECT b.id AS "bookingId",c.title,s.starts_at AS "startsAt",b.party_size AS "partySize",b.status,b.payment_intent_status AS "paymentStatus",c.contribution_cents*b.party_size AS "amountCents",c.host_id=$1 AS "isHost" FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id WHERE (b.guest_id=$1 AND c.host_id=$2) OR (b.guest_id=$2 AND c.host_id=$1) ORDER BY s.starts_at DESC,b.id DESC LIMIT 1`,
+        `SELECT b.id AS "bookingId",c.title,s.starts_at AS "startsAt",b.party_size AS "partySize",b.status,b.payment_intent_status AS "paymentStatus",c.contribution_cents*b.party_size AS "amountCents",c.host_id=$1 AS "isHost"
+         FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id
+         WHERE (b.guest_id=$1 AND c.host_id=$2) OR (b.guest_id=$2 AND c.host_id=$1)
+         ORDER BY s.starts_at DESC, (b.status IN ('pending','accepted','completed')) DESC,
+           (SELECT min(e.id) FROM booking_status_events e WHERE e.booking_id=b.id) DESC NULLS LAST,
+           b.id DESC LIMIT 1`,
         [me, peer],
       ),
     ]);
@@ -62,7 +67,22 @@ export class SocialRepository {
   async personal(me: string) {
     const personal = (
       await this.db.query(
-        `SELECT u.id,u.email,u.created_at AS "createdAt",p.details AS profile,p.consented_at AS "consentedAt",p.is_verified AS "isVerified",EXISTS(SELECT 1 FROM host_profiles WHERE user_id=u.id) AS "isHost",ARRAY(SELECT to_jsonb(c) || jsonb_build_object('slots',ARRAY(SELECT to_jsonb(s) FROM context_slots s WHERE s.context_id=c.id)) FROM contexts c WHERE c.host_id=u.id) AS contexts,ARRAY(SELECT to_jsonb(b) FROM bookings b WHERE b.guest_id=u.id) AS bookings,ARRAY(SELECT to_jsonb(e) FROM booking_status_events e WHERE e.actor_id=u.id) AS events,ARRAY(SELECT to_jsonb(m) FROM messages m WHERE m.sender_id=u.id) AS messages,ARRAY(SELECT to_jsonb(r) FROM reviews r WHERE r.author_id=u.id) AS reviews FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1`,
+        `SELECT u.id,u.email,u.created_at AS "createdAt",p.details AS profile,p.consented_at AS "consentedAt",p.is_verified AS "isVerified",
+        EXISTS(SELECT 1 FROM host_profiles WHERE user_id=u.id) AS "isHost",
+        ARRAY(SELECT to_jsonb(c) || jsonb_build_object('slots',ARRAY(SELECT to_jsonb(s) FROM context_slots s WHERE s.context_id=c.id)) FROM contexts c WHERE c.host_id=u.id) AS contexts,
+        ARRAY(SELECT jsonb_build_object('id',d.id,'payload',d.payload,'revision',d.revision,'updatedAt',d.updated_at)
+          FROM meal_drafts d WHERE d.host_id=u.id ORDER BY d.updated_at DESC,d.id) AS "mealDrafts",
+        ARRAY(SELECT to_jsonb(b) FROM bookings b WHERE b.guest_id=u.id) AS bookings,
+        ARRAY(SELECT to_jsonb(e) FROM booking_status_events e WHERE e.actor_id=u.id) AS events,
+        ARRAY(SELECT to_jsonb(m) FROM messages m WHERE m.sender_id=u.id) AS messages,
+        ARRAY(SELECT to_jsonb(r) FROM reviews r WHERE r.author_id=u.id) AS reviews,
+        ARRAY(SELECT jsonb_build_object('kind',w.kind,'cents',w.cents,'reference',w.reference,'createdAt',w.created_at)
+          FROM wallet_entries w WHERE w.user_id=u.id ORDER BY w.id DESC) AS "walletEntries",
+        ARRAY(SELECT jsonb_build_object('id',t.id,'cents',t.cents,'paymentFlow',t.payment_flow,'createdAt',t.created_at)
+          FROM wallet_topups t WHERE t.user_id=u.id ORDER BY t.created_at DESC,t.id) AS "walletTopups",
+        ARRAY(SELECT jsonb_build_object('bookingId',s.booking_id,'cents',s.cents,'state',s.state,'payoutRequested',s.payout_requested)
+          FROM settlements s WHERE s.host_id=u.id ORDER BY s.booking_id) AS settlements
+        FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1`,
         [me],
       )
     ).rows[0];

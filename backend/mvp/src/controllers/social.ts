@@ -1,6 +1,12 @@
 import { z } from "zod";
 import type { RequestHandler } from "express";
 import { SocialRepository } from "../repositories/social.js";
+const text = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => !value.includes("\0"));
+
 export function socialController(repo: SocialRepository) {
   const conversations: RequestHandler = async (_req, res) => {
     res.json({ items: await repo.conversations(res.locals.identity.user.id) });
@@ -15,7 +21,7 @@ export function socialController(repo: SocialRepository) {
   };
   const send: RequestHandler = async (req, res) => {
     const { body } = z
-      .object({ body: z.string().trim().min(1).max(4000) })
+      .object({ body: text.max(4000) })
       .strict()
       .parse(req.body);
     res
@@ -53,7 +59,7 @@ export function socialController(repo: SocialRepository) {
     const p = z
       .object({
         rating: z.number().int().min(1).max(5),
-        comment: z.string().trim().min(1).max(1000),
+        comment: text.max(1000),
       })
       .strict()
       .parse(req.body);

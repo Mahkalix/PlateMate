@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from "express";
 import type pg from "pg";
 import { z } from "zod";
 import { Feedback } from "../repositories/feedback.js";
-import { feedbackInput } from "../services/feedback.js";
+import { feedbackInput, reportInput } from "../services/feedback.js";
 
 export function feedbackRoutes(db: pg.Pool, auth: RequestHandler) {
   const router = Router();
@@ -35,10 +35,7 @@ export function feedbackRoutes(db: pg.Pool, auth: RequestHandler) {
       ),
   );
   router.post("/me/slots/:id/report", auth, async (req, res) => {
-    const { reason } = z
-      .object({ reason: z.string().trim().min(10).max(2000) })
-      .strict()
-      .parse(req.body);
+    const { reason } = reportInput.parse(req.body);
     res
       .status(201)
       .json(
