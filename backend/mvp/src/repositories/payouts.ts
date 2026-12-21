@@ -9,6 +9,17 @@ type Candidate = {
   cents: number;
   payout_requested: boolean;
 };
+// A confirmed bank payout failure leaves the original transfer intact.
+// Only an explicit new request may reserve these funds again.
+const candidateQuery = `
+  SELECT booking_id, cents, (state='transferred' AND payout_requested) AS payout_requested
+  FROM settlements
+  WHERE host_id=$1 AND (
+    state='transferred'
+    OR (state='failed' AND transfer_id IS NOT NULL AND payout_id IS NOT NULL)
+  )
+  ORDER BY booking_id`;
+
 function eligible(rows: Candidate[], funds: number) {
   let available =
     funds -
@@ -53,12 +64,7 @@ export class Payouts {
     const stripe = testStripe();
     const account = await stripe.accounts.retrieve(id);
     const balance = await stripe.balance.retrieve({ stripeAccount: id });
-    const rows = (
-      await this.db.query<Candidate>(
-        "SELECT booking_id,cents,payout_requested FROM settlements WHERE host_id=$1 AND state='transferred' ORDER BY booking_id",
-        [host],
-      )
-    ).rows;
+    const rows = (await this.db.query<Candidate>(candidateQuery, [host])).rows;
     const funds =
       balance.available.find((item) => item.currency === "eur")?.amount ?? 0;
     const bank = account.external_accounts?.data.find(
@@ -91,10 +97,7 @@ export class Payouts {
       );
       // Serializes user requests with the worker's settlement transitions.
       const rows = (
-        await client.query(
-          "SELECT booking_id,cents,payout_requested FROM settlements WHERE host_id=$1 AND state='transferred' ORDER BY booking_id FOR UPDATE",
-          [host],
-        )
+        await client.query<Candidate>(candidateQuery + " FOR UPDATE", [host])
       ).rows;
       const stripe = testStripe();
       const account = await stripe.accounts.retrieve(id);
@@ -109,7 +112,9 @@ export class Payouts {
         throw new AuthError(409, "payout_minimum");
       if (selected.length)
         await client.query(
-          "UPDATE settlements SET payout_requested=true,payout_group_id=$2,next_attempt_at=now() WHERE booking_id=ANY($1::uuid[])",
+          `UPDATE settlements SET state='transferred',payout_requested=true,
+            payout_group_id=$2,payout_id=NULL,attempted_at=NULL,next_attempt_at=now()
+           WHERE booking_id=ANY($1::uuid[])`,
           [selected, randomUUID()],
         );
       for (const reference of selected)

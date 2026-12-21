@@ -120,9 +120,9 @@ export function MessagesPage({ peer }: { peer?: string }) {
             key={peer}
             peer={peer}
             name={selected?.firstName}
-            refreshList={() => {
+            refreshList={(sent) => {
               state.reload();
-              setBox("sent");
+              if (sent) setBox("sent");
             }}
           />
         ) : (
@@ -144,7 +144,7 @@ function Thread({
 }: {
   peer: string;
   name?: string;
-  refreshList: () => void;
+  refreshList: (sent: boolean) => void;
 }) {
   const session = useSession();
   const state = useLoad<ThreadData>(
@@ -188,7 +188,7 @@ function Thread({
       );
       setBody("");
       state.reload();
-      refreshList();
+      refreshList(true);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -213,7 +213,10 @@ function Thread({
         <button
           type="button"
           className="pm-history__link"
-          onClick={state.reload}
+          onClick={() => {
+            state.reload();
+            refreshList(false);
+          }}
         >
           Actualiser
         </button>

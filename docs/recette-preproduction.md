@@ -19,10 +19,20 @@ Sur la préproduction de `main` à `52e69b4`, le contrôle de santé et le catal
 
 En local, les tests utilisent PostgreSQL, un fournisseur OIDC local et des réponses Stripe simulées. Le scénario `two-account-journey.test.ts` vérifie le crédit unique de 2 € après deux livraisons du même webhook signé, puis le paiement, l’annulation et le remboursement intégral. Une seconde réservation sur la même place réutilise le crédit sans reprendre le consentement au partage des allergies. Après clôture, le seul règlement prévu est de 1,70 € pour l’hôte, à partir de 48 h après le début du repas.
 
-## À vérifier en préproduction
+### Contre-visite sur `main` à `5591f74`
 
-1. Refaire une première sauvegarde complète avec un profil vierge après déploiement. Deux mises à jour supplémentaires du profil existant sur `52e69b4` ont réussi à 18 h 21 UTC, dont une après inactivité.
-2. À partir du 23 décembre 2026 à 19 h 23 (Paris), contrôler le transfert, la disponibilité des fonds, puis le virement de test et sa confirmation par webhook. Le délai de 48 h est un minimum pour le transfert. Le seuil de virement est de 1 €.
+- Après inscription Auth0 avec un profil vierge, la première sauvegarde complète après inactivité a répondu 200. Les préférences ont persisté et le portefeuille était vide. La cause des deux anciennes erreurs 500 reste indéterminée.
+- Pour le seul règlement de 1,70 €, la première échéance à 48 h a été vérifiée puis avancée en base de préproduction. Un transfert et un virement Stripe de test ont été enregistrés. La demande a répondu 202, le webhook Connect 200 et le statut final était `paid`. Le montant déjà versé est passé de 1,85 € à 3,55 €, sans solde en attente. L’attente naturelle de 48 h reste à tester sur un autre repas.
+- Le refus de carte sur un rechargement de 0,50 € a laissé le solde à zéro et les quatre écritures précédentes intactes.
+- Deux messages de test entre invité et hôte et un signalement fictif de l’hôte ont reçu 201. Les deux accusés de lecture ont reçu 200. Le fil montrait à tort la réservation annulée au lieu de celle terminée sur le même créneau.
+- Aucun débordement horizontal de page à 320 et 375 pixels CSS sur les écrans connectés Profil, Portefeuille, Messages, Explorer et Mes repas. Le lien d’évitement vers le contenu principal a déplacé le focus sur la cible attendue. Ces contrôles utilisent une fenêtre redimensionnée.
+
+### Contrôles locaux et vérifications à reprendre après déploiement
+
+- Les tests PostgreSQL avec Stripe simulé couvrent les virements échoués ou annulés, les notifications tardives, la reprise manuelle sans second transfert et la réutilisation du compte après indisponibilité du lien Connect.
+- Retester sur une préproduction connectée le choix de la bonne réservation dans la discussion, l’actualisation de son aperçu et l’accès au signalement après publication d’un avis.
+- Le profil de `5591f74` ne propose ni export ni suppression. Les tests navigateur avec API simulée couvrent le téléchargement JSON, l’annulation de la confirmation, le refus sur opération en cours et la fin de session après suppression. Vérifier ces actions sur un compte jetable sans solde après déploiement.
+- Contrôler les virements refusés sur un compte Connect de test dédié et refaire le parcours sur téléphone physique.
 
 ## Historique
 

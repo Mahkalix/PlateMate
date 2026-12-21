@@ -163,6 +163,7 @@ function GuestAfterMeal({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [published, setPublished] = useState(false);
+  const [report, setReport] = useState(false);
   const mobile = useMobile();
   const [step, setStep] = useState(1);
   const stepHeading = useRef<HTMLDivElement>(null);
@@ -559,7 +560,28 @@ function GuestAfterMeal({ id }: { id: string }) {
           {error && <p role="alert">{error}</p>}
         </form>
       )}
-      {(attendance === "problem" || data.paymentRequired) && !published && (
+      {(published ||
+        data.rating != null ||
+        (!data.canReview && !data.paymentRequired)) && (
+        <div className="pm-after__followup">
+          <a
+            className="pm-history__link"
+            href={`#/messages/${encodeURIComponent(data.hostId)}`}
+          >
+            Écrire à l’hôte
+          </a>
+          <button
+            type="button"
+            className="pm-button pm-button--outline"
+            aria-expanded={report}
+            onClick={() => setReport(!report)}
+          >
+            Signaler un problème
+          </button>
+        </div>
+      )}
+      {(report ||
+        (!published && (attendance === "problem" || data.paymentRequired))) && (
         <ReportForm slotId={data.slotId} />
       )}
     </>

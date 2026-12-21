@@ -237,6 +237,14 @@
     margin: 2.4rem auto 0;
     cursor: pointer;
   }
+  &__followup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 1.6rem;
+    margin: 2rem 0;
+  }
   &__thanks,
   &__host-summary,
   &__report {

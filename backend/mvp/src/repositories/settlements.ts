@@ -75,10 +75,10 @@ async function advanceSettlement(
     const payout = await stripe.payouts.retrieve(settlement.payout_id, {
       stripeAccount: settlement.account,
     });
-    if (payout.status === "paid" || payout.status === "failed")
+    if (["paid", "failed", "canceled"].includes(payout.status))
       await client.query(
         "UPDATE settlements SET state=$2 WHERE booking_id=$1",
-        [settlement.booking_id, payout.status],
+        [settlement.booking_id, payout.status === "paid" ? "paid" : "failed"],
       );
     return;
   }
