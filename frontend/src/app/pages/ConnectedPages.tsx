@@ -1324,7 +1324,7 @@ export function ConnectedLogin() {
       <HomeHeader />
       <main id="contenu-principal" tabIndex={-1} className="pm-login">
         <header>
-          <h1>Connexion</h1>
+          <h1>{loginError || error ? "Connexion" : "Hello !"}</h1>
           <p>Connectez-vous pour retrouver vos hôtes préférés</p>
         </header>
         <section className="pm-form-card" aria-label="Connexion">
@@ -1346,7 +1346,7 @@ export function ConnectedLogin() {
                 </div>
               )}
               <div className="pm-login__actions">
-                <a className="pm-button" href="/auth/login">
+                <a className="pm-button pm-button--yellow" href="/auth/login">
                   Se connecter
                 </a>
               </div>

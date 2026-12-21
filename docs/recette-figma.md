@@ -2,7 +2,9 @@
 
 ## Couverture des cadres prêts pour le développement
 
-Les noms ci-dessous désignent les captures de recette locale, généralement disponibles en versions `-1440.png` et `-390.png`. Elles utilisent des données de test. L'existence d'une capture ne certifie pas la conformité visuelle de tous les éléments.
+Les 21 cadres ordinateur et les 14 cadres mobiles marqués prêts pour le développement ont été comparés aux captures du navigateur à 1 440 et 393 px. Les données proviennent de l’API simulée. La comparaison porte sur la disposition, les proportions, la typographie et les états représentés. Elle ne valide pas les écrans hébergés par Auth0 ou Stripe.
+
+Dans `frontend`, lancer `npm run build` puis `npm run test:browser` avec `PM_FIGMA=1` et `PM_QA_DIR` défini sur un dossier de sortie. Ce mode masque la barre de défilement pour donner au contenu toute la largeur du cadre et utilise un menu de quatre plats. Sans `PM_FIGMA`, la suite conserve ses contrôles à 320, 390 et 1 440 px.
 
 | Cadres desktop Ready for dev | Captures ou comportement vérifié |
 | --- | --- |
@@ -12,7 +14,7 @@ Les noms ci-dessous désignent les captures de recette locale, généralement di
 | Menu `460:371` | `experience`, ordre du ticket vérifié après le menu sur mobile |
 | Candidature `722:1467`, `722:1620`, `722:1713`, `722:1782` | `host-application-1` à `host-application-4` |
 | Confirmation du profil `995:7471` | `profile-confirmation` |
-| Connexion `516:2813` | `login-error` pour le retour en erreur. La saisie se déroule dans Auth0 Universal Login |
+| Connexion `516:2813` | `login` et `login-error`. La saisie se déroule dans Auth0 Universal Login |
 | Création de repas `986:6967` | `creation-empty`, `creation` et cinq captures mobile à 393 px |
 | Création du profil `516:2871`, `516:2976`, `516:3108` | `profile-step-1` à `profile-step-3` |
 | Portefeuille hôte `745:5032` | `portefeuille-hote`, disposition des soldes et historique vérifiés |
@@ -20,13 +22,13 @@ Les noms ci-dessous désignent les captures de recette locale, généralement di
 | Mes repas invité et hôte `793:2402`, `815:2783` | `meals-guest-accepted`, `meals-host-populated` |
 | Mes repas vides `942:5355`, `942:5537` | `meals-empty-guest`, `meals-empty-host` |
 
-La suite navigateur vérifie plusieurs états vides et erreurs simulées. Il manque un relevé systématique des états de chargement, erreur et confirmation pour chaque parcours concerné. Le verdict de fidélité visuelle reste ouvert pour les cadres partiellement comparés et les éléments dépendant des données.
+Les profils conservent leurs contrôles de confidentialité, les actions sur les données et la limite de présentation de 1 000 caractères. La candidature hôte confie les justificatifs à Stripe. Le portefeuille garde l’actualisation manuelle. Le pied de page conserve le plan du site et la charte hôte. Ces choix et le volume des données modifient la hauteur de certains écrans. Les états de chargement et d’erreur sans cadre dédié ne sont pas tous couverts.
 
 ## Création de repas
 
-Le cadre [Création de repas vide](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=986-6967) mesure 3211 px de haut à 1440 px de large. La page connectée avec l’API simulée mesure 3298 px sur la même largeur.
+Le cadre [Création de repas vide](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=986-6967) mesure 3 211 px de haut à 1 440 px de large. La page connectée avec l’API simulée mesure 3 260 px sur la même largeur.
 
-La hauteur totale ne constitue pas un critère de conformité à elle seule. La section « Lieu et infos pratiques » comprend quatre champs supplémentaires dans le formulaire connecté (langues, régimes proposés, allergènes que l'hôte peut exclure et centres d'intérêt). Ces données alimentent la création du repas et ses filtres. Elles sont absentes du cadre Figma. Les écarts de hauteur des autres sections restent à examiner séparément.
+Les cinq sections commencent à 270, 922, 1 254, 1 922 et 2 384 px, comme dans la maquette. La dernière inclut le code postal, la ville, une aide sur les langues et un volet pour les régimes, les allergènes et les centres d’intérêt. Le champ des langues existe déjà dans Figma.
 
 `PM_QA_DIR` permet à `npm run test:browser` dans `frontend` de produire les captures et les mesures de cette page.
 

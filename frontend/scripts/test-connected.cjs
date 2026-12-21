@@ -6,6 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const figma = process.env.PM_FIGMA === '1';
+const mobileWidth = figma ? 393 : 390;
 const origin = 'http://127.0.0.1:4197';
 let profile = null, loggedIn = false, booking = null, shared = false, failure = false;
 let exportRequests = 0, deleteRequests = 0, logoutRequests = 0, financialOperationPending = true;
@@ -51,6 +53,12 @@ const card = { hostId, contextId, contextTitle: 'Repas de test', firstName: 'Cam
   slots: [{ id: slotId, startsAt, remainingPlaces: 4 },
     { id: 'later', startsAt: new Date(Date.now()+172800000).toISOString(), remainingPlaces: 1 },
     { id: 'full', startsAt, remainingPlaces: 0 }] };
+const catalogue = ['Repas de test', 'Table du jour', 'Cuisine familiale', 'Soirée découverte', 'Mezzés libanais', 'Brunch', 'Dîner créole', 'Cuisine du marché', 'Pique-nique'].map((contextTitle, index) => ({
+  ...card,
+  contextId: index ? 'sample-' + index : card.contextId,
+  contextTitle,
+  coverImage: '/home/BackgroundImage' + (index % 5 || '') + '.webp',
+}));
 const backend = createServer(async (req, res) => {
   const url = new URL(req.url, origin), route = url.pathname;
   const send = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
@@ -61,7 +69,7 @@ const backend = createServer(async (req, res) => {
   if (failure) return send({ error: 'api_unavailable' }, 503);
   if (route === '/public/explorer') {
     if (publicCatalogueFailure) return send({error:'api_unavailable'},503);
-    const items = emptyCatalogue ? [] : [card, ...['Table du jour', 'Cuisine familiale', 'Soirée découverte'].map((contextTitle, i) => ({...card,contextId:'sample-'+i,contextTitle}))];
+    const items = emptyCatalogue ? [] : catalogue;
     const limit = Number(url.searchParams.get('limit'));
     return send({items:items.slice(0,limit),total:items.length,nextOffset:items.length > limit ? limit : null});
   }
@@ -149,10 +157,11 @@ const backend = createServer(async (req, res) => {
     explorerExtraFilters = { diet: url.searchParams.get('diet'), language: url.searchParams.get('language') };
     if (paginatedCatalogue) {
       const firstPage = url.searchParams.get('offset') === '0';
+      const limit = Number(url.searchParams.get('limit'));
       return send({
-        items: [firstPage ? card : { ...card, contextTitle: 'Repas page suivante' }],
-        total: 9,
-        nextOffset: firstPage ? Number(url.searchParams.get("limit")) : null,
+        items: firstPage ? catalogue.slice(0, limit) : [{ ...card, contextTitle: 'Repas page suivante' }],
+        total: limit + 1,
+        nextOffset: firstPage ? limit : null,
       });
     }
     return send({ items: profile && !emptyCatalogue ? [card] : [], total: profile && !emptyCatalogue ? 1 : 0, nextOffset: null });
@@ -215,23 +224,24 @@ const backend = createServer(async (req, res) => {
     pending.set(id, message => { clearTimeout(timeout); message.error ? reject(Error(message.error.message)) : resolve(message.result); });
     ws.send(JSON.stringify({ id, method, params }));
   });
+  if (figma) await cmd('Emulation.setScrollbarsHidden', { hidden: true });
   const ev = async expression => { const result = await cmd('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description); return result.result.value; };
   const until = async expression => { for (let i = 0; i < 100; i++) { if (await ev(`Boolean(document.body && (${expression}))`)) return; await wait(50); } throw Error(`Condition failed: ${expression}`); };
   const go = hash => cmd('Page.navigate', { url: origin + '/#/' + hash });
   const captureAudit = async name => {
     await until('document.readyState === "complete"');
     await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-    for (const width of [1440,320,390]) {
+    for (const width of [1440,320,mobileWidth]) {
       const narrowMobile = width === 320;
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:narrowMobile ? 680 : 1000,deviceScaleFactor:narrowMobile ? 2 : 1,mobile:narrowMobile});
       await ev('document.fonts.ready.then(() => true)');
       await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       await ev('[...document.images].forEach(image => image.loading="eager")');
       await until('[...document.images].every(image => image.complete && image.naturalWidth > 0)');
-      if (narrowMobile) assert.equal(await ev('document.documentElement.clientWidth'),width,name + ' mobile viewport');
+      if (narrowMobile || figma) assert.equal(await ev('document.documentElement.clientWidth'),width,name + ' viewport');
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,name + ' at ' + width);
       if (narrowMobile) continue;
-      if (name === 'home' && width === 390) {
+      if (name === 'home' && width === mobileWidth) {
         assert.equal(await ev(`(() => {
           const cards = [...document.querySelectorAll(".pm-featured .pm-table-card")].map(e=>e.getBoundingClientRect());
           const trust = [...document.querySelectorAll(".pm-trust > span")].map(e=>e.getBoundingClientRect());
@@ -255,11 +265,13 @@ const backend = createServer(async (req, res) => {
             mobileLayout: details.width > 0 && details.left >= poster.right };
         })`);
         assert.ok(cards.length);
-        if(name==='explorer-public-live') assert.equal(cards.length, width === 390 ? 2 : 4);
+        const pageSize = name === 'explorer-public-live' ? 4 : 8;
+        assert.equal(cards.length, width === mobileWidth ? pageSize / 2 : pageSize);
+        assert.equal(await ev('!!document.querySelector(".pm-explorer__locked")'), name==='explorer-public-live');
         for (const card of cards) {
           assert.ok(name === 'explorer-public-live' ? card.href === '#/connexion' : card.href.startsWith('#/experience/'));
-          assert.equal(card.mobileLayout, width === 390);
-          assert.ok(width === 390 ? Math.abs(card.posterRatio - 219 / 182.5) < 0.01 : Math.abs(card.ratio - 427 / 296) < 0.01);
+          assert.equal(card.mobileLayout, width === mobileWidth);
+          assert.ok(width === mobileWidth ? Math.abs(card.posterRatio - 219 / 182.5) < 0.01 : Math.abs(card.ratio - 427 / 296) < 0.01);
         }
       }
       if(process.env.PM_QA_DIR) {
@@ -286,7 +298,7 @@ const backend = createServer(async (req, res) => {
           fs.writeFileSync(path.join(process.env.PM_QA_DIR, name + '-' + width + '-layout.json'), JSON.stringify(sections, null, 2));
         }
         const {cssContentSize}=await cmd('Page.getLayoutMetrics');
-        const shot=await cmd('Page.captureScreenshot',name === 'home' ? {format:'png',captureBeyondViewport:false} : {format:'png',captureBeyondViewport:true,clip:{...cssContentSize,scale:1}});
+        const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{...cssContentSize,scale:1}});
         fs.writeFileSync(path.join(process.env.PM_QA_DIR,name+'-'+width+'.png'),Buffer.from(shot.data,'base64'));
         if(name === 'home') {
           for(let offset=1000;offset<cssContentSize.height;offset+=1000) {
@@ -328,7 +340,7 @@ const backend = createServer(async (req, res) => {
   await captureAudit('plan-du-site');
   await ev(`document.querySelector('main a[href="#/mentions-legales"]').click()`);
   await until('document.querySelector("main h1")?.textContent === "Mentions légales"');
-  for (const width of [1440,320,390]) {
+  for (const width of [1440,320,mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
     await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     await ev('document.querySelector(".pm-skip-link").focus()');
@@ -350,7 +362,7 @@ const backend = createServer(async (req, res) => {
     assert.equal(await ev('document.activeElement === document.querySelector("#home-nav a")'), true);
     assert.equal(await ev('location.hash'), '#/mentions-legales');
     assert.equal(await ev('document.querySelector(".pm-skip-links").getBoundingClientRect().bottom <= 0'), true);
-    if (width <= 390) {
+    if (width <= mobileWidth) {
       assert.equal(await ev('document.querySelector(".pm-menu-toggle").ariaExpanded'), 'true');
       await pressKey('Escape', 27);
       assert.equal(await ev('document.activeElement.matches(".pm-menu-toggle[aria-expanded=false]")'), true);
@@ -487,7 +499,7 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelector(".pm-profile__completion")'),null);
   assert.equal(await ev('document.querySelector(".pm-profile__identity strong img")?.alt'),'Profil vérifié');
   assert.equal(await ev('document.querySelector(".pm-profile__identity time")?.textContent'),'Membre depuis mars 2026');
-  for (const width of [1440, 390]) {
+  for (const width of [1440, mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     assert.equal(await ev('document.querySelector(".pm-consent input").getBoundingClientRect().height'), 16);
     assert.equal(await ev('document.querySelector(".pm-consent input").getBoundingClientRect().width'), 16);
@@ -506,14 +518,13 @@ const backend = createServer(async (req, res) => {
   emptyCatalogue = true;
   for (const route of ['', 'explorer']) {
     await go(route);
-    await until('!!document.querySelector(".pm-suggestions__empty[role=status]")');
+    await until('document.querySelector(".pm-suggestions__empty[role=status]")?.textContent.includes("Aucune table")');
     assert.equal(await ev('document.querySelectorAll(".pm-table-card").length'),0,'empty catalogues must not show sample meals');
-    assert.equal(await ev('document.querySelector(".pm-suggestions__empty").textContent.includes("Aucune table")'),true);
   }
   for (const route of ['', 'explorer', 'mon-profil/invite']) {
     await go(route);
     await until('!!document.querySelector(".pm-header")');
-    for (const width of [1440, 390]) {
+    for (const width of [1440, mobileWidth]) {
       await cmd('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
       if (width === 1440) {
         assert.equal(await ev('Math.abs((document.querySelector("#home-nav").getBoundingClientRect().left + document.querySelector("#home-nav").getBoundingClientRect().right) / 2 - document.documentElement.clientWidth / 2) < 1'), true);
@@ -540,7 +551,7 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelector(".pm-cuisine > span").getAnimations().length'),0,'reduced motion stops decorative movement');
   assert.equal(await ev('getComputedStyle(document.querySelector(".pm-cuisine")).transitionDuration'),'0s');
   assert.equal(await ev('document.querySelector(".pm-explorer__date-placeholder").textContent.trim()'),"Quand ?");
-  for (const width of [1440, 390]) {
+  for (const width of [1440, mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     assert.equal(await ev('document.querySelectorAll(".pm-cuisine").length'),10,'ten cuisine categories');
     assert.equal(await ev('(() => { const row = document.querySelector(".pm-explorer__cuisines"); return row.scrollWidth > row.clientWidth; })()'), true,'carousel has more categories at ' + width);
@@ -582,7 +593,7 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
   await until('!document.querySelector("#explorer-filters").hidden');
   assert.equal(await ev('document.querySelector(".pm-explorer__filter-toggle").getAttribute("aria-controls")'), 'explorer-filters');
-  for (const width of [1440,390]) {
+  for (const width of [1440,mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
     await ev('document.querySelector(".pm-explorer__filter-toggle").click()');
     const resultsBefore=await ev('document.querySelector(".pm-explorer__content").getBoundingClientRect().top+scrollY');
@@ -663,8 +674,9 @@ const backend = createServer(async (req, res) => {
   const captureApplication = async stage => {
     assert.equal(await ev('document.querySelectorAll(".pm-host-application h1").length'), 1);
     if (stage >= 3) assert.equal(await ev('document.querySelectorAll(".pm-host-application h2").length'), 1);
-    for (const width of [1440,390]) {
+    for (const width of [1440,mobileWidth]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+      await ev('window.scrollTo({top:0,behavior:"instant"})');
       await ev('document.fonts.ready');
       await ev('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
       await until('[...document.querySelectorAll(".pm-host-application img")].every(img => img.complete && img.naturalWidth>0)');
@@ -678,7 +690,7 @@ const backend = createServer(async (req, res) => {
     }
   };
   await captureApplication(1);
-  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:667,deviceScaleFactor:1,mobile:false});
+  await cmd('Emulation.setDeviceMetricsOverride',{width:mobileWidth,height:667,deviceScaleFactor:1,mobile:false});
   await ev(`{
     const description=document.querySelector('textarea[name=description]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(description,'Une cuisine de famille et de saison, partagée autour d’une grande table pour faire de nouvelles rencontres et découvrir les histoires de chacun.');
@@ -842,7 +854,7 @@ const backend = createServer(async (req, res) => {
   }
   assert.equal(await ev('document.querySelector(".pm-create__dish input").value'), 'Gratin maison');
   assert.equal(await ev('document.querySelectorAll(".pm-photo-input > img").length'), 2);
-  for (const width of [1440,390]) {
+  for (const width of [1440,mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
     assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, 'meal creation at ' + width + ' ' + await ev('JSON.stringify([...document.querySelectorAll(".pm-create *")].filter(el=>el.getBoundingClientRect().right>document.documentElement.clientWidth).map(el=>[el.tagName,el.className,el.getBoundingClientRect().right]).slice(0,8))'));
     if (process.env.PM_QA_DIR) {
@@ -1017,7 +1029,7 @@ const backend = createServer(async (req, res) => {
   await until('document.body.textContent.includes("Rechargement confirmé") && document.querySelector(".pm-wallet__balance strong")?.textContent.includes("51,25")');
   assert.deepEqual(checkoutRequests[0],checkoutRequests[1],'retry uses the same checkout request');
   assert.equal(await ev('sessionStorage.getItem("platemate.topup.fixture-user")'),null);
-  for (const width of [1440,390]) {
+  for (const width of [1440,mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
     assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'guest wallet at ' + width);
     if(process.env.PM_QA_DIR) {
@@ -1114,7 +1126,7 @@ const backend = createServer(async (req, res) => {
   await reviewStep(4);
   assert.equal(submittedFeedback,null);
   await ev('document.querySelectorAll("[name=tip]")[1].click()');
-  for (const width of [1440,390]) {
+  for (const width of [1440,mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
     assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'after meal guest at ' + width);
     if(process.env.PM_QA_DIR) {
@@ -1136,7 +1148,7 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('!!document.querySelector(".pm-after__form")'), false);
   await go('apres-repas/hote/' + slotId);
   await until('document.body.textContent.includes("Votre repas, c’est fait")');
-  for (const width of [1440,390]) {
+  for (const width of [1440,mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
     assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,'after meal host at ' + width);
     if(process.env.PM_QA_DIR) {
@@ -1152,7 +1164,7 @@ const backend = createServer(async (req, res) => {
       assert.equal(await ev('document.querySelector(".pm-profile__stats").textContent.includes("Note moyenne")'),route.endsWith('/hote'));
       assert.equal(await ev('document.querySelector(".pm-profile__stats").textContent.includes("Cuisines découvertes")'),route.endsWith('/invite'));
     }
-    for (const width of [1440, 390]) {
+    for (const width of [1440, mobileWidth]) {
       await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
       assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, route + ' at ' + width);
       if (route === 'mon-profil/hote') {
@@ -1170,8 +1182,8 @@ const backend = createServer(async (req, res) => {
             historyDisplay: getComputedStyle(document.querySelector(".pm-wallet__history-table tbody tr")).display,
           };
         })()`);
-        assert.equal(walletLayout.availableBeforeOtherBalances, width === 390);
-        assert.equal(walletLayout.historyDisplay, width === 390 ? 'grid' : 'table-row');
+        assert.equal(walletLayout.availableBeforeOtherBalances, width === mobileWidth);
+        assert.equal(walletLayout.historyDisplay, width === mobileWidth ? 'grid' : 'table-row');
         await until('[...document.querySelectorAll(\'img[src^="/wallet/"]\')].every(i => i.complete && i.naturalWidth > 0)');
         assert.equal(await ev('[...document.querySelectorAll(\'img[src^="/wallet/"]\')].every(i => Math.abs(i.getBoundingClientRect().width-i.naturalWidth) < 1 && Math.abs(i.getBoundingClientRect().height-i.naturalHeight) < 1)'),true,'wallet assets retain their intrinsic geometry');
       }
@@ -1195,6 +1207,16 @@ const backend = createServer(async (req, res) => {
   await ev('document.querySelector(".pm-explorer__pagination button").click()');
   await until('document.body.textContent.includes("Repas de test")');
   paginatedCatalogue = false;
+  // Exercise the long menu and photo layout while keeping the published dish.
+  if (figma) {
+    card.coverImage = catalogue[0].coverImage;
+    card.menu = [
+      {course:'starter', title:'Mezzés à partager', description:'Houmous, crudités et pain pita.', allergens:['sésame', 'gluten'], photo:catalogue[0].coverImage},
+      ...card.menu,
+      {course:'dessert', title:'Tiramisu', description:'Crème au mascarpone et biscuits au café.', allergens:['lait', 'gluten', 'œufs'], photo:'/home/TiramisuNouvelleIdee1.webp'},
+      {course:'drink', title:'Citronnade', description:'Citron pressé et menthe fraîche.', allergens:[], photo:null},
+    ];
+  }
   await ev(`document.querySelector('a[href^="#/experience/"]').click()`);
   await until('!!document.querySelector("[name=partySize]")');
   assert.equal(await ev('!!document.querySelector(".pm-ticket")'), true);
@@ -1204,9 +1226,18 @@ const backend = createServer(async (req, res) => {
   assert.equal(await ev('document.querySelectorAll(".pm-ticket [name=slot]").length'),2);
   assert.equal(await ev('document.querySelector(".pm-experience__facts").textContent.includes("lait")'),true);
   assert.equal(await ev('document.querySelector(".pm-experience__diets").textContent.includes("Végétarien")'),true);
-  for (const width of [1440, 390]) {
+  if (figma) {
+    assert.equal(await ev('document.querySelectorAll(".pm-experience__menu article").length'), 4);
+    await ev('[...document.querySelectorAll(".pm-experience img")].forEach(img => img.loading="eager")');
+    await until('[...document.querySelectorAll(".pm-experience img")].every(img => img.complete && img.naturalWidth)');
+  }
+  for (const width of [1440, mobileWidth]) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
     assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, 'experience at ' + width);
+    if (figma) {
+      const menuTop = await ev('document.querySelector(".pm-experience__menu-heading h2").getBoundingClientRect().top + scrollY');
+      assert.ok(Math.abs(menuTop - (width === mobileWidth ? 584 : 639)) <= 4, 'menu heading position at ' + width);
+    }
     const ticketPlacement = await ev(`(() => {
       const box = selector => document.querySelector(selector).getBoundingClientRect();
       const ticket = box(".pm-ticket");
@@ -1214,7 +1245,7 @@ const backend = createServer(async (req, res) => {
       const reviews = box(".pm-experience__review-heading");
       return { beside: ticket.left >= menu.right, between: ticket.top >= menu.bottom && ticket.bottom <= reviews.top };
     })()`);
-    assert.equal(width === 390 ? ticketPlacement.between : ticketPlacement.beside, true, 'booking ticket at ' + width);
+    assert.equal(width === mobileWidth ? ticketPlacement.between : ticketPlacement.beside, true, 'booking ticket at ' + width);
     if (process.env.PM_QA_DIR) {
       const shot = await cmd('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
       fs.writeFileSync(path.join(process.env.PM_QA_DIR, 'experience-' + width + '.png'), Buffer.from(shot.data, 'base64'));
@@ -1305,7 +1336,7 @@ const backend = createServer(async (req, res) => {
   await until('!document.querySelector("[name=status]") && document.body.textContent.includes("Annulée")');
   assert.equal(booking.status, 'cancelled');
   await until('document.querySelector(".pm-history__refund")?.textContent.includes("5,00")');
-  for (const width of [1440,390]) { await cmd('Emulation.setDeviceMetricsOverride', { width,height:900,deviceScaleFactor:1,mobile:false }); assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0); }
+  for (const width of [1440,mobileWidth]) { await cmd('Emulation.setDeviceMetricsOverride', { width,height:900,deviceScaleFactor:1,mobile:false }); assert.equal(await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0); }
   booking = {...booking,status:'accepted',startsAt:new Date(Date.now()-3600000).toISOString(),paymentIntentStatus:'none',refundedCents:0};
   await cmd('Page.reload');
   await until('document.querySelector(".pm-history__manage")?.textContent.includes("Régler ma réservation")');
@@ -1330,7 +1361,7 @@ const backend = createServer(async (req, res) => {
     await until('!!document.querySelector(".pm-legal h1")');
     assert.equal(await ev('document.querySelector(".pm-legal nav [aria-current=page]").getAttribute("href")'), '#/' + route);
     assert.equal(await ev('document.querySelectorAll(".pm-footer__legal a").length'),5);
-    for (const width of [1440,390]) {
+    for (const width of [1440,mobileWidth]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,route + ' at ' + width);
       if (process.env.PM_QA_DIR && route === 'confidentialite') {
@@ -1345,6 +1376,7 @@ const backend = createServer(async (req, res) => {
   await until('!!document.querySelector(".pm-login__actions a")');
   assert.equal(await ev('window.location.href'), origin + '/#/connexion');
   assert.equal(loggedIn, false);
+  await captureAudit('login');
   await ev('document.querySelector(".pm-login__actions a").click()');
   await until('document.body.textContent.includes("Candidature enregistrée !")');
   assert.equal(await ev('window.location.hash'),'#/candidature','login preserves host application intent');

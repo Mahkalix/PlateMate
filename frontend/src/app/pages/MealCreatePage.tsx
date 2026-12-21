@@ -576,10 +576,10 @@ function MealEditor({
       <HomeHeader accountRole="hote" />
       <main id="contenu-principal" tabIndex={-1} className="pm-create">
         <header>
+          <h1>Création repas</h1>
           <a className="pm-history__link" href="#/mes-repas/hote">
             Mes repas
           </a>
-          <h1>Création repas</h1>
         </header>
         {!account.data ? (
           <LoadState error={account.error} retry={account.reload} />
@@ -1019,14 +1019,10 @@ function MealEditor({
                   </label>
                 </div>
                 <div className="pm-create__fees">
-                  {mobile ? (
-                    <details>
-                      <summary>Détail de la commission</summary>
-                      {commissionNote}
-                    </details>
-                  ) : (
-                    <h3>Détail de la commission</h3>
-                  )}
+                  <details>
+                    <summary>Détail de la commission</summary>
+                    {commissionNote}
+                  </details>
                   <dl>
                     <div>
                       <dt>Prix affiché par invité</dt>
@@ -1047,7 +1043,6 @@ function MealEditor({
                       </dd>
                     </div>
                   </dl>
-                  {!mobile && commissionNote}
                 </div>
               </section>
               <section className="pm-create__section">

@@ -181,6 +181,14 @@
       line-height: 1.2;
       overflow-wrap: anywhere;
     }
+    .pm-section-heading,
+    .pm-steps__title .pm-container {
+      container-type: inline-size;
+    }
+    .pm-section-heading h2,
+    .pm-steps h2 {
+      letter-spacing: clamp(-0.06em, 6cqw - 2.14rem, -0.025em);
+    }
     .pm-hero__actions .pm-button,
     .pm-steps__action .pm-button,
     .pm-host-cta .pm-button {

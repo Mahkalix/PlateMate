@@ -22,9 +22,6 @@
       justify-self: end;
     }
   }
-  .pm-inner-page .pm-footer__bottom {
-    gap: 0;
-  }
 }
 .app .pm-about {
   h1,
@@ -142,7 +139,7 @@
     > div {
       display: flex;
       justify-content: center;
-      gap: 4.8rem;
+      gap: 6.4rem;
       margin-top: 4.8rem;
     }
     article {
@@ -172,21 +169,25 @@
   }
   &__support {
     padding: 6.4rem clamp(2.4rem, 5.5556vw, 8rem);
-    background: var(--pm-cream);
+    background: var(--pm-background);
   }
   &__support-panel {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 2.4rem 4.8rem;
-    padding: 4rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2.8rem;
+    padding: 2.8rem;
     border: 1px solid #cbcdd1;
     border-radius: 1.6rem;
     background: white;
+    .pm-button {
+      min-height: 4.2rem;
+      padding: 0.6rem 1.4rem;
+      font-size: 1.6rem;
+      font-weight: 500;
+    }
   }
   &__support-copy {
-    flex: 1 1 48rem;
     display: grid;
     gap: 1.2rem;
     h2 {
@@ -280,7 +281,7 @@
       background: var(--pm-background);
     }
     &__support-panel {
-      justify-content: center;
+      align-items: center;
       padding: 2.8rem 2.4rem;
       gap: 1.6rem;
       text-align: center;

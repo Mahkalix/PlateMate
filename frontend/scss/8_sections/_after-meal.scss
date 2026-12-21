@@ -363,14 +363,15 @@
       margin: 0 calc(-1 * var(--after-gutter)) 3.2rem;
       padding: 0 var(--after-gutter) 1.2rem;
       h1 {
-        margin-bottom: 1.2rem;
+        margin-bottom: 0.8rem;
         font-size: 2.8rem;
+        letter-spacing: -0.025em;
         line-height: 1.2;
       }
       h2 {
-        margin-bottom: 1.2rem;
+        margin-bottom: 0.9rem;
         font:
-          700 1.6rem/1.2 "DM Sans Variable",
+          700 1.6rem/1.625 "DM Sans Variable",
           sans-serif;
         text-transform: none;
         letter-spacing: normal;
@@ -400,6 +401,7 @@
       gap: 0.6rem;
       margin-bottom: 2rem;
       font-size: 1.4rem;
+      letter-spacing: -0.02em;
       line-height: 1.16;
       font-weight: 500;
       &:focus-visible {
@@ -432,7 +434,7 @@
         text-transform: none;
         letter-spacing: 0.02em;
         font:
-          700 2.2rem/1.18 "DM Sans Variable",
+          800 2.2rem/1.18 "DM Sans Variable",
           sans-serif;
       }
     }
@@ -466,12 +468,14 @@
       label {
         min-height: 6.4rem;
         padding: 1.2rem 1.6rem;
+        gap: 0.8rem;
         border-width: 2px;
         border-radius: 1.2rem;
         font-weight: 700;
       }
       img {
-        width: 2.4rem;
+        width: 3.2rem;
+        height: 3.2rem;
       }
     }
     &__criteria {
@@ -481,6 +485,8 @@
         gap: 0.4rem;
         flex-wrap: wrap;
         font-weight: 500;
+        letter-spacing: -0.02em;
+        line-height: 1;
       }
     }
     .pm-stars {
@@ -503,6 +509,7 @@
         span {
           top: 0.8rem;
           font-size: 1.4rem;
+          line-height: 1;
           font-weight: 700;
         }
       }
@@ -514,14 +521,14 @@
         line-height: 1.43;
       }
       > label {
-        font-weight: 700;
-        line-height: 1.4;
+        font-weight: 600;
+        line-height: 1.3;
       }
       textarea {
         font-family: inherit;
         min-height: 0;
         height: 6.4rem;
-        padding: 1.4rem;
+        padding: 1.5rem;
       }
       textarea[name="privateMessage"] {
         height: 6rem;
@@ -530,13 +537,15 @@
     &__private {
       display: flex;
       gap: 1rem;
+      min-height: 2.4rem;
       align-items: center;
       img {
         flex-shrink: 0;
       }
     }
     &__counter {
-      margin: -0.2rem 0 0;
+      margin: 0;
+      line-height: 1.333;
       font-weight: 500;
     }
     &__tags button {
@@ -550,13 +559,16 @@
       margin: 0;
       padding: 2rem 1.6rem;
       gap: 1.6rem;
+      > p {
+        line-height: 1.43;
+      }
       > div {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.8rem;
         label {
           min-height: 4.6rem;
           padding: 0.8rem;
-          font-weight: 700;
+          font-weight: 600;
         }
       }
       a {
@@ -574,9 +586,9 @@
       margin-top: 5.2rem;
       .pm-button {
         margin: 0;
-        padding: 1rem 1.6rem;
-        font-weight: 700;
-        line-height: 1.25;
+        padding: 0.9rem 1.6rem;
+        font-weight: 600;
+        line-height: 1.625;
       }
       .pm-after__back {
         min-width: 10rem;
@@ -590,9 +602,11 @@
       padding: 1.8rem;
       border-width: 2px;
       h2 {
-        font-size: 2.4rem;
+        font-size: 2.2rem;
         text-transform: uppercase;
-        line-height: 1.08;
+        text-wrap: balance;
+        line-height: 1.18;
+        letter-spacing: -0.025em;
       }
       dl {
         gap: 1.2rem;
@@ -601,25 +615,27 @@
       }
       dt {
         font-weight: 500;
-        letter-spacing: 0.02em;
+        letter-spacing: 0.04em;
+        line-height: 1.333;
       }
       dd {
         margin-top: 0.4rem;
         font-size: clamp(2rem, 5.6vw, 2.2rem);
-        line-height: 1;
+        line-height: 1.18;
       }
       > div {
         display: grid;
-        gap: 1.4rem;
+        gap: 1.6rem;
       }
       .pm-button {
-        min-height: 4.6rem;
-        padding: 0.8rem 1rem;
+        min-height: 4.4rem;
+        padding: 0.7rem 1rem;
         font-size: 1.6rem;
+        line-height: 1.625;
         font-weight: 500;
       }
       .pm-button--yellow {
-        font-weight: 700;
+        font-weight: 600;
       }
     }
   }

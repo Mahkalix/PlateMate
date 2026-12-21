@@ -52,6 +52,11 @@
     outline-offset: 3px;
   }
   .pm-preference-choices--checkboxes {
+    margin: 0;
+    legend {
+      padding: 0;
+      line-height: 1;
+    }
     .pm-profile__choices {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -63,6 +68,7 @@
       gap: 0.8rem;
       font-size: 1.4rem;
       line-height: 1.3;
+      overflow-wrap: anywhere;
       cursor: pointer;
     }
     input[type="checkbox"] {
@@ -80,9 +86,21 @@
     }
   }
   .pm-connected-wizard {
+    .pm-required {
+      color: var(--pm-red);
+    }
     .pm-confirmation .pm-confirmation__icon img {
       width: auto;
       height: auto;
+      filter: brightness(0);
+    }
+    .pm-confirmation__actions {
+      width: min(100%, 30.2rem);
+    }
+    &.pm-wizard--confirmation {
+      @media (min-width: 901px) {
+        padding-bottom: 12.6rem;
+      }
     }
     .pm-stepper img {
       width: auto;
@@ -90,6 +108,62 @@
     }
     .pm-form-card h2:focus {
       outline: none;
+    }
+    @media (min-width: 901px) {
+      .pm-field {
+        line-height: 1;
+        input {
+          height: 5.2rem;
+        }
+        textarea[name="allergies"] {
+          height: 5.2rem;
+          padding-block: 1.2rem;
+        }
+      }
+      .pm-profile__choices {
+        display: block;
+        columns: 2;
+        column-gap: 2.4rem;
+        label {
+          break-inside: avoid;
+          padding-block: 0.6rem;
+          line-height: 1.6rem;
+          font-weight: 500;
+          letter-spacing: -0.028rem;
+        }
+      }
+      .pm-preference-choices {
+        legend {
+          margin-bottom: 0.6rem;
+        }
+        &[data-group="languages"] .pm-profile__choices,
+        &[data-group="affinities"] .pm-profile__choices {
+          columns: 3;
+        }
+        &[data-group="ambiences"] .pm-profile__choices {
+          columns: 1;
+        }
+        &:not([data-group="motivations"], [data-group="affinities"]) {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 28rem;
+          column-gap: 2.4rem;
+          align-items: start;
+          .pm-preference-choices__custom {
+            margin-top: 0;
+          }
+        }
+      }
+      .pm-preference-choices__custom {
+        label {
+          font-size: 1.4rem;
+        }
+        input {
+          border: 0;
+          border-bottom: 1px solid #444754;
+          border-radius: 0;
+          padding: 0.6rem 0.2rem;
+        }
+      }
     }
   }
   .pm-preference-choices__custom {
