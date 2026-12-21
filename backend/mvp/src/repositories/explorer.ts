@@ -3,7 +3,10 @@ import { completeness, type Profile } from "../services/profile.js";
 import { score, compatible } from "../services/scoring.js";
 import { mealTagAliases } from "../services/meal-tags.js";
 import { ProfileRepository } from "./profile.js";
-import { previewTables } from "../services/preview-tables.js";
+import {
+  hiddenFromPreviewCatalogue,
+  previewTables,
+} from "../services/preview-tables.js";
 export type Filters = {
   language?: string;
   ambience?: string;
@@ -77,8 +80,9 @@ export class ExplorerRepository {
     const ranked = rows
       .filter(
         (r) =>
-          !viewer ||
-          compatible(viewer.allergies, viewer.intolerances, r.safe_for),
+          (detail || !hiddenFromPreviewCatalogue(r.id)) &&
+          (!viewer ||
+            compatible(viewer.allergies, viewer.intolerances, r.safe_for)),
       )
       .map((r) => {
         const p: Profile = r.details;
