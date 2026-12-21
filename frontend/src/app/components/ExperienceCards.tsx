@@ -14,6 +14,8 @@ type Card = {
   ambience: string;
   score: number;
   coverImage?: string | null;
+  portrait?: string;
+  demo?: boolean;
   publicInterests?: string[];
 };
 type Page = { items: Card[]; total: number; nextOffset: number | null };
@@ -144,6 +146,9 @@ export function ExperienceCards({
                 host={card.firstName}
                 title={card.contextTitle}
                 photoUrl={card.coverImage}
+                portrait={card.portrait}
+                demo={card.demo}
+                city={card.city}
                 interests={card.publicInterests || []}
                 variant="outline"
                 mobileDetails={
