@@ -49,8 +49,17 @@
     margin-bottom: 1.2rem;
   }
   .pm-choices > div {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 10.4rem)) minmax(0, 1fr);
     gap: 1.6rem 2.4rem;
+  }
+  .pm-form-card--step-2 .pm-host-application__fields {
+    gap: 2.8rem;
+  }
+  .pm-field .pm-required {
+    color: var(--pm-red);
+  }
+  .pm-form-card--step-2 .pm-choices legend {
+    line-height: 1.4rem;
   }
   &__other {
     grid-row: 1;
@@ -96,8 +105,13 @@
     color: var(--pm-red);
     text-decoration: underline;
   }
+  .pm-confirmation__heading,
   .pm-confirmation__actions {
     width: 100%;
+  }
+  .pm-confirmation__heading p {
+    max-width: 43.8rem;
+    margin-inline: auto;
   }
   .pm-verification-delay {
     line-height: 1.5;

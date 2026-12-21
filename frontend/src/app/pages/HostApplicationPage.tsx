@@ -233,7 +233,9 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
   ) {
     return (
       <label className="pm-field">
-        {label} *
+        <span>
+          {label} <span className="pm-required">*</span>
+        </span>
         <input
           name={key}
           value={values[key]}
@@ -341,7 +343,9 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                   </div>
                 </fieldset>
                 <label className="pm-field">
-                  Présentez-vous *
+                  <span>
+                    Présentez-vous <span className="pm-required">*</span>
+                  </span>
                   <textarea
                     name="description"
                     value={values.description}
@@ -364,7 +368,9 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
               <>
                 <div className="pm-field-row">
                   <label className="pm-field">
-                    Capacité maximale *
+                    <span>
+                      Capacité maximale <span className="pm-required">*</span>
+                    </span>
                     <input
                       name="capacity"
                       type="number"
@@ -385,7 +391,10 @@ function ApplicationForm({ initial }: { initial: Application | null }) {
                     />
                   </label>
                   <label className="pm-field">
-                    Prix par personne (moyenne) *
+                    <span>
+                      Prix par personne (moyenne){" "}
+                      <span className="pm-required">*</span>
+                    </span>
                     <input
                       name="price"
                       type="number"

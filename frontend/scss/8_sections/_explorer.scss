@@ -19,6 +19,7 @@
       margin: 0;
       font-size: 2rem;
       font-weight: 500;
+      line-height: 1.3;
     }
   }
 
@@ -321,7 +322,7 @@
     display: none;
   }
   .pm-explorer__locked {
-    margin-top: 3.2rem;
+    margin-block: 3.2rem 0;
   }
   .pm-table-card--outline .pm-table-card__arrow img {
     transform: none;
@@ -721,7 +722,7 @@
       .pm-table-card__interests-heading {
         overflow-wrap: anywhere;
         font:
-          900 clamp(1.3rem, 3.82vw, 1.5rem) / 2.1rem "BBB ReadMe",
+          900 clamp(1.3rem, 4.08vw, 1.6rem) / 2.1rem "BBB ReadMe",
           serif;
         color: var(--pm-teal);
         text-transform: uppercase;

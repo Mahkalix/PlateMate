@@ -12,9 +12,8 @@
     }
   }
   .pm-wizard--host {
-    min-height: 120.6rem;
     padding-top: 8.6rem;
-    padding-bottom: 15.4rem;
+    padding-bottom: 12.9rem;
     .pm-form-card--step-2,
     .pm-form-card--step-3 {
       width: min(100%, 73.6rem);
@@ -640,9 +639,9 @@
   }
   &__register {
     font-size: 1.4rem;
-    line-height: 1;
+    line-height: 1.4;
     margin: 0;
-    text-align: center;
+    text-align: left;
     a {
       color: var(--pm-red);
       font-weight: 600;

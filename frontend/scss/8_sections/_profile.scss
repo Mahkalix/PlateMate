@@ -135,7 +135,7 @@
   &__card {
     border: 0.1rem solid #cbcdd1;
     border-radius: 1.6rem;
-    padding: 2.4rem;
+    padding: 2.3rem;
     display: flex;
     flex-direction: column;
     gap: 1.6rem;
@@ -231,16 +231,12 @@
       accent-color: var(--pm-red);
     }
     gap: 1.2rem;
-    h3 {
-      font-size: 2rem;
-    }
     p {
       margin: 0;
     }
   }
   &__card {
     background: white;
-    padding: 2.3rem;
   }
   &__section &__subtitle {
     margin-top: -0.8rem;
@@ -537,6 +533,13 @@
   .pm-profile__table-summary {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 1.2rem;
+    h3 {
+      font-size: 2rem;
+    }
+    p:has(span) {
+      margin-top: 1.6rem;
+    }
     > div:nth-child(4) {
       grid-area: 1/2/4/3;
     }
@@ -725,6 +728,11 @@
   .pm-profile__languages legend {
     font-size: 2rem;
     margin-bottom: 1.6rem;
+  }
+  @media (min-width: 901px) {
+    .pm-profile__preferences legend {
+      font-size: 2rem;
+    }
   }
   .pm-profile__presentation textarea {
     min-height: 4.2rem;

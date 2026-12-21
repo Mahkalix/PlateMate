@@ -34,6 +34,8 @@ export function ProfileWizard() {
   ) {
     return (
       <PreferenceChoices
+        key={key}
+        group={key}
         label={label}
         options={suggestions[key]}
         value={values[key] ?? []}
@@ -112,7 +114,10 @@ export function ProfileWizard() {
             >
               <span>
                 {n === 4 ? (
-                  <img src="/ready/ba7b9.svg" alt="Confirmation" />
+                  <img
+                    src={step === 4 ? "/ready/7e0cb.svg" : "/ready/ba7b9.svg"}
+                    alt="Confirmation"
+                  />
                 ) : (
                   n
                 )}
@@ -138,7 +143,9 @@ export function ProfileWizard() {
                 <>
                   <div className="pm-field-row">
                     <label className="pm-field">
-                      Prénom *
+                      <span>
+                        Prénom <span className="pm-required">*</span>
+                      </span>
                       <input
                         name="firstName"
                         autoComplete="given-name"
@@ -149,7 +156,9 @@ export function ProfileWizard() {
                       />
                     </label>
                     <label className="pm-field">
-                      Nom *
+                      <span>
+                        Nom <span className="pm-required">*</span>
+                      </span>
                       <input
                         name="lastName"
                         autoComplete="family-name"
@@ -161,7 +170,9 @@ export function ProfileWizard() {
                     </label>
                   </div>
                   <label className="pm-field">
-                    Ville *
+                    <span>
+                      Ville <span className="pm-required">*</span>
+                    </span>
                     <input
                       name="city"
                       autoComplete="address-level2"

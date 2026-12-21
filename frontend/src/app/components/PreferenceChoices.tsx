@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 
 export function PreferenceChoices({
   label,
+  group,
   options,
   value,
   onChange,
@@ -11,6 +12,7 @@ export function PreferenceChoices({
   appearance = "pills",
 }: {
   label: string;
+  group?: string;
   options: readonly string[];
   value: string[];
   onChange: (value: string[]) => void;
@@ -50,11 +52,12 @@ export function PreferenceChoices({
   return (
     <fieldset
       className={`pm-preference-choices pm-preference-choices--${appearance}`}
+      data-group={group}
       disabled={disabled}
     >
       <legend>
         {label}
-        {required && " *"}
+        {required && <span className="pm-required"> *</span>}
       </legend>
       {value.length === 0 && (
         <p className="pm-preference-choices__empty">Non renseigné</p>
@@ -84,7 +87,9 @@ export function PreferenceChoices({
       </div>
       {custom && (
         <div className="pm-preference-choices__custom">
-          <label htmlFor={id}>Autre suggestion</label>
+          <label htmlFor={id}>
+            {appearance === "checkboxes" ? "Autre" : "Autre suggestion"}
+          </label>
           <input
             id={id}
             value={extra}

@@ -178,11 +178,6 @@ export function HostPage() {
                 <img src="/ready/9b219.svg" alt="" />
               </summary>
               <p>{answer}</p>
-              <img
-                className="pm-host__faq-line"
-                src="/ready/799a8.svg"
-                alt=""
-              />
             </details>
           ))}
         </section>
