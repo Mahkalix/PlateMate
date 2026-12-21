@@ -2,7 +2,7 @@ import { HomeNavLinks } from "../components/HomeNavLinks";
 
 export function HomeFooter() {
   return (
-    <footer className="pm-footer">
+    <footer id="pied-de-page" tabIndex={-1} className="pm-footer">
       <div className="pm-footer__top">
         <a className="pm-logo" href="#accueil">
           <img src="/home/ColourWhite.webp" alt="PlateMate, accueil" />

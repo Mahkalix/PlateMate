@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { HomeNavLinks } from "../components/HomeNavLinks";
+import { SkipLinks } from "../components/SkipLinks";
 import { useSession } from "../Session";
 import { errorMessage } from "../api";
 
@@ -20,9 +22,14 @@ export function HomeHeader({
   const [accountOpen, setAccountOpen] = useState(false);
   const account = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
-  const [scrolled, setScrolled] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const [scrolled, setScrolled] = useState(false);
   const header = useRef<HTMLElement>(null);
+
+  function skipToMenu() {
+    if (menuButton.current?.offsetWidth) flushSync(() => setOpen(true));
+    header.current?.querySelector<HTMLAnchorElement>("#home-nav a")?.focus();
+  }
 
   useEffect(() => {
     const close = () => {
@@ -36,12 +43,12 @@ export function HomeHeader({
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (open) {
-        setOpen(false);
-        menuButton.current?.focus();
-      } else if (accountOpen) {
+      if (accountOpen) {
         setAccountOpen(false);
         accountButton.current?.focus();
+      } else if (open) {
+        setOpen(false);
+        menuButton.current?.focus();
       }
     };
     window.addEventListener("hashchange", close);
@@ -75,6 +82,7 @@ export function HomeHeader({
 
   return (
     <>
+      <SkipLinks onMenu={skipToMenu} />
       <div className="pm-sticky-nav">
         <header
           ref={header}

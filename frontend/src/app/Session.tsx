@@ -8,6 +8,7 @@ import {
 import { api, clearSession, errorMessage, refreshSession } from "./api";
 import type { Profile } from "./profile";
 import { clearHostIntent } from "./navigation";
+import { SkipLinks } from "./components/SkipLinks";
 
 export type SavedProfile = {
   profile: Profile;
@@ -102,29 +103,40 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 }
 
+function SessionStatus({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <SkipLinks />
+      <main id="contenu-principal" tabIndex={-1} className="pm-live">
+        {children}
+      </main>
+    </>
+  );
+}
+
 export function RequireSession({ children }: { children: ReactNode }) {
   const { user, loading, error, retry } = useSession();
   if (loading)
     return (
-      <main id="contenu-principal" tabIndex={-1} className="pm-live">
+      <SessionStatus>
         <p role="status">Chargement de votre session.</p>
-      </main>
+      </SessionStatus>
     );
   if (error)
     return (
-      <main id="contenu-principal" tabIndex={-1} className="pm-live">
+      <SessionStatus>
         <p role="alert">{error}</p>
         <button onClick={retry}>Réessayer</button>
-      </main>
+      </SessionStatus>
     );
   if (!user)
     return (
-      <main id="contenu-principal" tabIndex={-1} className="pm-live">
+      <SessionStatus>
         <h1>Connectez-vous pour continuer</h1>
         <a className="pm-button" href="#/connexion">
           Aller à la connexion
         </a>
-      </main>
+      </SessionStatus>
     );
   return children;
 }
