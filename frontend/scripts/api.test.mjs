@@ -13,6 +13,13 @@ async function client() {
 }
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
+test('refresh rate limits and interrupted profile requests have distinct messages', async () => {
+  const { refreshSession, ApiError, errorMessage } = await client();
+  globalThis.fetch = async () => reply({ error: 'too_many_requests' }, 429);
+  await assert.rejects(refreshSession(), e => e.status === 429 && errorMessage(e).includes('minute'));
+  assert.match(errorMessage(new ApiError(503, 'profile_unavailable')), /profil interrompue/);
+});
+
 test('parallel protected requests share one refresh and carry the bearer token', async () => {
   const { api } = await client();
   let refreshes = 0, requests = 0;

@@ -31,6 +31,7 @@ export async function refreshSession(): Promise<boolean> {
       clearSession();
       return false;
     }
+    if (response.status === 429) throw new ApiError(429, "too_many_requests");
     if (!response.ok)
       throw new ApiError(response.status, "session_unavailable");
     const data = await response.json();
@@ -108,6 +109,8 @@ export function errorMessage(error: unknown): string {
       invalid_input: "Vérifiez les champs du formulaire.",
       host_required: "Créez votre profil hôte pour accéder à cette rubrique.",
       profile_required: "Complétez d’abord votre profil.",
+      profile_unavailable:
+        "Connexion au profil interrompue. Vérifiez vos informations enregistrées avant de réessayer.",
       profile_required_or_already_host:
         "Un profil complet est nécessaire, ou vous êtes déjà hôte. Rechargez votre compte.",
       unauthorized: "Votre session a expiré. Reconnectez-vous.",

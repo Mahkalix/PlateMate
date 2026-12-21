@@ -1095,7 +1095,10 @@ function Guests({ slotId }: { slotId: string }) {
         </ul>
       )}
       {state.data.pendingRequests > 0 && (
-        <p>{state.data.pendingRequests} demandes en attente.</p>
+        <p>
+          {state.data.pendingRequests} demande
+          {state.data.pendingRequests > 1 ? "s" : ""} en attente.
+        </p>
       )}
     </div>
   );

@@ -1,4 +1,6 @@
 import type pg from "pg";
+import { readWithReconnect } from "../pool.js";
+
 export class AuthRepository {
   constructor(private db: pg.Pool) {}
   async identify(identity: { issuer: string; subject: string; email: string }) {
@@ -30,12 +32,13 @@ export class AuthRepository {
     ).rows[0];
   }
   async identity(sessionId: string, userId: string) {
-    return (
-      await this.db.query(
+    const result = await readWithReconnect(() =>
+      this.db.query(
         "SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND u.id=$2 AND s.expires_at>now()",
         [sessionId, userId],
-      )
-    ).rows[0];
+      ),
+    );
+    return result.rows[0];
   }
   async end(sessionId: string) {
     await this.db.query("DELETE FROM sessions WHERE id=$1", [sessionId]);

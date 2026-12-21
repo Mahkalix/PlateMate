@@ -1,7 +1,7 @@
 import { stripeWebhook } from "./routes/wallet.js";
 import express, { type ErrorRequestHandler } from "express";
 import type pg from "pg";
-import { pool } from "./pool.js";
+import { isTransientConnectionError, pool } from "./pool.js";
 import { authRoutes } from "./routes/auth.js";
 import { previewAuthOrigin } from "./config.js";
 import { AuthError } from "./services/auth.js";
@@ -64,13 +64,20 @@ export function createApp(db: pg.Pool) {
     else {
       if (req.path === "/me/profile") {
         // Never log the body, the SQL detail or the raw exception message.
-        const code =
-          typeof err.code === "string" &&
-          /^(?:[0-9A-Z]{5}|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EPIPE|EAI_AGAIN)$/.test(
-            err.code,
-          )
-            ? err.code
-            : "unknown";
+        const timeout =
+          err.message === "Connection terminated due to connection timeout" ||
+          err.message === "timeout exceeded when trying to connect" ||
+          err.code === "ETIMEDOUT";
+        const code = timeout
+          ? "connection_timeout"
+          : err.message === "Connection terminated unexpectedly"
+            ? "connection_lost"
+            : typeof err.code === "string" &&
+                /^(?:[0-9A-Z]{5}|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EPIPE|EAI_AGAIN)$/.test(
+                  err.code,
+                )
+              ? err.code
+              : "unknown";
         console.error(
           JSON.stringify({
             event: "profile_error",
@@ -79,6 +86,10 @@ export function createApp(db: pg.Pool) {
             code,
           }),
         );
+        if (timeout || isTransientConnectionError(err)) {
+          res.status(503).json({ error: "profile_unavailable" });
+          return;
+        }
       }
       res.status(500).json({ error: "internal_error" });
     }

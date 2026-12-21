@@ -28,39 +28,45 @@ it("saves a complete first profile with food preferences and consent in a single
   expect(read.body.profile).toEqual({ ...input, allergies: ["arachides"] });
 });
 
-it("logs the profile failure stage and code without revealing user data", async () => {
-  const api = client();
-  const auth = "Bearer " + (await signedIn(api)).access;
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  const save = vi
-    .spyOn(ProfileRepository.prototype, "save")
-    .mockRejectedValueOnce(
-      Object.assign(new Error("private profile data"), {
-        code: "ECONNRESET",
-        detail: JSON.stringify(profile),
-      }),
-    );
-  try {
-    await api
-      .put("/me/profile")
-      .set("Authorization", auth)
-      .send(profile)
-      .expect(500, { error: "internal_error" });
-    expect(log.mock.calls).toEqual([
-      [
-        JSON.stringify({
-          event: "profile_error",
-          method: "PUT",
-          stage: "profile",
-          code: "ECONNRESET",
+it.each([
+  ["ECONNRESET", 503, "profile_unavailable"],
+  ["23505", 500, "internal_error"],
+] as const)(
+  "logs a profile failure (%s) without revealing user data",
+  async (code, status, error) => {
+    const api = client();
+    const auth = "Bearer " + (await signedIn(api)).access;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const save = vi
+      .spyOn(ProfileRepository.prototype, "save")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("private profile data"), {
+          code,
+          detail: JSON.stringify(profile),
         }),
-      ],
-    ]);
-  } finally {
-    save.mockRestore();
-    log.mockRestore();
-  }
-});
+      );
+    try {
+      await api
+        .put("/me/profile")
+        .set("Authorization", auth)
+        .send(profile)
+        .expect(status, { error });
+      expect(log.mock.calls).toEqual([
+        [
+          JSON.stringify({
+            event: "profile_error",
+            method: "PUT",
+            stage: "profile",
+            code,
+          }),
+        ],
+      ]);
+    } finally {
+      save.mockRestore();
+      log.mockRestore();
+    }
+  },
+);
 
 it("US04 / Profil : état initial puis préremplissage et modification", async () => {
   const api = client();

@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { readWithReconnect } from "../pool.js";
 import {
   completeness,
   profileInput,
@@ -11,9 +12,11 @@ export class ProfileRepository {
     return (await this.owner(userId)).profile;
   }
   async owner(userId: string) {
-    const result = await this.db.query(
-      "SELECT details,is_verified FROM profiles WHERE user_id=$1",
-      [userId],
+    const result = await readWithReconnect(() =>
+      this.db.query(
+        "SELECT details,is_verified FROM profiles WHERE user_id=$1",
+        [userId],
+      ),
     );
     const row = result.rows[0];
     if (!row) return { profile: null };
@@ -26,12 +29,17 @@ export class ProfileRepository {
       },
     };
   }
-  async save(
-    userId: string,
-    details: Profile | Partial<Profile>,
-    partial = false,
-  ) {
+  private async lockProfile(userId: string) {
     const client = await this.db.connect();
+    let disconnected = false;
+    const onError = () => {
+      disconnected = true;
+    };
+    client.on("error", onError);
+    const release = (discard = false) => {
+      client.off("error", onError);
+      client.release(discard || disconnected);
+    };
     try {
       await client.query("BEGIN");
       await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [
@@ -43,6 +51,23 @@ export class ProfileRepository {
           [userId],
         )
       ).rows[0]?.details;
+      return { client, previous, release };
+    } catch (error) {
+      // Discard the connection and any open transaction before trying again.
+      release(true);
+      throw error;
+    }
+  }
+  async save(
+    userId: string,
+    details: Profile | Partial<Profile>,
+    partial = false,
+  ) {
+    const { client, previous, release } = await readWithReconnect(() =>
+      this.lockProfile(userId),
+    );
+    let discard = false;
+    try {
       if (partial && !previous) throw new AuthError(409, "profile_required");
       const next = profileInput.parse(
         partial ? { ...previous, ...details } : details,
@@ -63,10 +88,14 @@ export class ProfileRepository {
       await client.query("COMMIT");
       return next;
     } catch (error) {
-      await client.query("ROLLBACK");
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        discard = true;
+      }
       throw error;
     } finally {
-      client.release();
+      release(discard);
     }
   }
 }

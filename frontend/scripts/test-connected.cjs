@@ -184,8 +184,15 @@ const backend = createServer(async (req, res) => {
   const portFile = path.join(dir, 'DevToolsActivePort');
   for (let i = 0; !fs.existsSync(portFile) && i < 100; i++) { if (launchError) throw launchError; await wait(100); }
   if (!fs.existsSync(portFile)) throw Error(`Chrome did not start (exit ${browser.exitCode}). Check CHROME_PATH. ${browserLog}`);
-  const targets = await (await fetch(`http://127.0.0.1:${parseInt(fs.readFileSync(portFile, 'utf8'))}/json/list`)).json();
-  ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
+  const targetList = `http://127.0.0.1:${parseInt(fs.readFileSync(portFile, 'utf8'))}/json/list`;
+  let page;
+  for (let i = 0; i < 50 && !page; i++) {
+    const targets = await (await fetch(targetList)).json();
+    page = targets.find(t => t.type === 'page' && t.webSocketDebuggerUrl);
+    if (!page) await wait(100);
+  }
+  if (!page) throw Error('Browser started without a page target.');
+  ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
   let seq = 0; const pending = new Map();
   ws.onmessage = event => { const message = JSON.parse(event.data); pending.get(message.id)?.(message); pending.delete(message.id); };
