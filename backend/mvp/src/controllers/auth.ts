@@ -28,12 +28,12 @@ export function authController(service: AuthService, provider: Auth0Login) {
   }
   function sendTokens(
     res: Response,
-    tokens: { refresh: string; accessToken: string },
+    tokens: { refresh: string; accessToken: string; userId: string },
   ) {
     setRefresh(res, tokens.refresh);
     res
       .set("Cache-Control", "no-store")
-      .json({ accessToken: tokens.accessToken });
+      .json({ accessToken: tokens.accessToken, userId: tokens.userId });
   }
   const authenticated: RequestHandler = async (req, res, next) => {
     res.locals.identity = await service.authenticate(req.get("authorization"));
