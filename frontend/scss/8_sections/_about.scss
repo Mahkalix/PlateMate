@@ -276,7 +276,48 @@
 @media (max-width: 600px) {
   .app .pm-about {
     &__support {
-      display: none;
+      padding: 3.2rem 2.4rem;
+      background: var(--pm-background);
+    }
+    &__support-panel {
+      justify-content: center;
+      padding: 2.8rem 2.4rem;
+      gap: 1.6rem;
+      text-align: center;
+      .pm-button {
+        min-height: 4.4rem;
+        padding-block: 0.8rem;
+        text-transform: uppercase;
+      }
+    }
+    &__support-copy {
+      h2 {
+        font-size: 2.8rem;
+        text-align: center;
+      }
+      p:first-child {
+        text-transform: none;
+      }
+      p:last-child {
+        font-size: 1.6rem;
+        line-height: 2.2rem;
+      }
+    }
+    &__mission h1,
+    &__values h2 {
+      font-size: 4rem;
+      line-height: 1;
+      text-align: left;
+      span {
+        display: block;
+        font:
+          800 2.4rem/1 "DM Sans Variable",
+          sans-serif;
+        letter-spacing: normal;
+      }
+    }
+    &__join h2 {
+      font-size: 3.2rem;
     }
     &__hero {
       height: 20.8rem;
@@ -289,7 +330,6 @@
       padding-block: 4.8rem;
       gap: 2.4rem;
       h1 {
-        font-size: 3.6rem;
         br {
           display: none;
         }
@@ -314,13 +354,13 @@
       gap: 3.2rem 1.6rem;
       margin-top: 3.2rem;
       h3 {
-        font-size: 1.6rem;
-        line-height: 2rem;
+        font-size: 1.4rem;
+        line-height: 1.8rem;
         margin-top: 1.2rem;
         overflow-wrap: anywhere;
       }
       p {
-        font-size: 1.4rem;
+        font-size: 1.25rem;
         line-height: 1.8rem;
       }
       h3,

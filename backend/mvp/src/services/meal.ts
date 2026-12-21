@@ -29,6 +29,7 @@ export const mealDetails = z
             title: z.string().trim().max(120),
             description: z.string().trim().max(500).default(""),
             allergens: tags.default([]),
+            diets: tags.default([]),
             photo: image.default(null),
           })
           .strict(),
@@ -54,7 +55,7 @@ export const mealDetails = z
 
 export const mealInput = z
   .object({
-    contributionCents: z.number().int().min(0).max(100000).default(0),
+    contributionCents: z.number().int().min(0).max(100000),
     title: z.string().trim().min(1).max(120),
     kind: tag,
     ambience: tag,
@@ -83,6 +84,11 @@ export const mealInput = z
     details: mealDetails.optional(),
   })
   .strict();
+
+// Only direct creation via POST /me/contexts defaults to a free meal.
+export const directMealInput = mealInput.extend({
+  contributionCents: mealInput.shape.contributionCents.default(0),
+});
 
 // A draft accepts incomplete fields. Publication applies the full mealInput schema.
 export const mealDraftInput = mealInput

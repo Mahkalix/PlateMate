@@ -37,6 +37,7 @@ export function HomeHeader({
       setOpen(false);
     };
     const outside = (event: PointerEvent) => {
+      if (!header.current?.contains(event.target as Node)) setOpen(false);
       if (!account.current?.contains(event.target as Node))
         setAccountOpen(false);
     };
@@ -110,6 +111,8 @@ export function HomeHeader({
           </a>
           <button
             ref={menuButton}
+            type="button"
+            aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
             className="pm-menu-toggle"
             aria-controls="home-nav"
             aria-expanded={open}
@@ -118,7 +121,7 @@ export function HomeHeader({
               setAccountOpen(false);
             }}
           >
-            {open ? "Fermer" : "Menu"}
+            <span aria-hidden="true" />
           </button>
           <nav
             id="home-nav"
@@ -126,6 +129,15 @@ export function HomeHeader({
             className={"pm-nav" + (open ? " is-open" : "")}
           >
             <HomeNavLinks onNavigate={() => setOpen(false)} />
+            {!signedIn && (
+              <a
+                className="pm-nav__login"
+                href="#/connexion"
+                onClick={() => setOpen(false)}
+              >
+                Se connecter
+              </a>
+            )}
           </nav>
           <div
             className="pm-header__account"
@@ -148,10 +160,12 @@ export function HomeHeader({
                 }}
               >
                 <img src="/home/UserCircle.svg" alt="" />
-                {session.draftName ||
-                  session.profile?.firstName ||
-                  accountName ||
-                  "Mon compte"}
+                <span>
+                  {session.draftName ||
+                    session.profile?.firstName ||
+                    accountName ||
+                    "Mon compte"}
+                </span>
               </button>
             ) : (
               <a className="pm-button pm-header__login" href="#/connexion">

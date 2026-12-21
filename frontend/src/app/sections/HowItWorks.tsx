@@ -5,12 +5,12 @@ const steps = [
     "Dites-nous qui vous êtes, vos cuisines préférées et vos envies du moment. Ça prend deux minutes.",
   ],
   [
-    "Explorez et trouvez votre table",
-    "Parcourez les rencontres par cuisine, ambiance ou ville. Trouvez une table qui correspond à votre profil.",
+    "Explorez et trouvez votre hôte",
+    "Parcourez les expériences par cuisine, ambiance ou ville.",
   ],
   [
     "Réservez & partagez le repas",
-    "Réservez votre place, mangez, échangez. Repartez avec plus qu’un souvenir.",
+    "Réservez votre place. Présentez-vous à table, mangez, échangez. Repartez avec plus qu’un souvenir.",
   ],
 ];
 

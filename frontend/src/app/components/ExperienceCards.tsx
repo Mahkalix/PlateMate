@@ -1,8 +1,8 @@
+import { useMobile } from "../useMobile";
 import { useEffect, useState } from "react";
 import { api, publicApi, errorMessage } from "../api";
 import { useSession } from "../Session";
 import { TableCard } from "./TableCard";
-import { Featured } from "./Featured";
 
 type Card = {
   hostId: string;
@@ -18,42 +18,7 @@ type Card = {
 };
 type Page = { items: Card[]; total: number; nextOffset: number | null };
 
-const discoveryTables = [
-  {
-    title: "Nuit libanaise",
-    host: "Amina",
-    kind: "Cuisine libanaise",
-    ambience: "Conviviale",
-    photo: "BackgroundImage",
-    portrait: "Image25",
-  },
-  {
-    title: "La French Touch",
-    host: "Jean-Marc",
-    kind: "Cuisine française",
-    ambience: "Calme et détendue",
-    photo: "BackgroundImage4",
-    portrait: "Image28",
-  },
-  {
-    title: "American Night",
-    host: "Troy",
-    kind: "Cuisine américaine",
-    ambience: "Animée",
-    photo: "BackgroundImage3",
-    portrait: "Image27",
-  },
-  {
-    title: "La French Touch",
-    host: "Usain",
-    kind: "Cuisine familiale",
-    ambience: "Grande tablée",
-    photo: "BackgroundImage2",
-    portrait: "Image26",
-  },
-];
-
-function LockedPreview() {
+function LockedPreview({ items }: { items: Card[] }) {
   return (
     <a
       className="pm-explorer__locked"
@@ -61,57 +26,16 @@ function LockedPreview() {
       aria-label="Se connecter pour découvrir plus d’expériences"
     >
       <span className="pm-explorer__cards" aria-hidden="true">
-        {[0, 2, 1, 3].map((index) => (
+        {items.map((item) => (
           <img
-            key={index}
-            src={`/home/${discoveryTables[index].photo}.webp`}
+            key={item.contextId}
+            src={item.coverImage || "/ready/fabb4.svg"}
             alt=""
           />
         ))}
       </span>
       <span className="pm-explorer__lock" aria-hidden="true" />
     </a>
-  );
-}
-function DiscoveryCards({
-  featured,
-  signedIn,
-}: {
-  featured: boolean;
-  signedIn: boolean;
-}) {
-  if (featured) return <Featured />;
-  return (
-    <div className="pm-suggestions" id={featured ? "cartes" : undefined}>
-      <div className="pm-discovery-cards">
-        {(signedIn ? [0, 2, 1, 3, 0, 2, 1, 3] : [0, 2, 1, 3]).map(
-          (index, position) => {
-            const table = discoveryTables[index];
-            return (
-              <TableCard
-                key={position}
-                host={table.host}
-                title={table.title}
-                photo={table.photo}
-                portrait={table.portrait}
-                variant={featured ? "filled" : "outline"}
-                href={signedIn ? "#/devenir-hote" : "#/connexion"}
-              />
-            );
-          },
-        )}
-      </div>
-      {!signedIn && <LockedPreview />}
-      <details className="pm-explorer__more">
-        <summary className="pm-button pm-button--red">
-          Voir plus <span aria-hidden="true" />
-        </summary>
-        <p className="pm-explorer__notice">
-          Exemples de tables, présentés à titre d’inspiration. Aucun repas
-          disponible pour le moment.
-        </p>
-      </details>
-    </div>
   );
 }
 
@@ -125,6 +49,8 @@ export function ExperienceCards({
   onTotalChange?: (total: number | null) => void;
 }) {
   const { user, profile, loading } = useSession();
+  const mobile = useMobile();
+  const limit = featured ? 4 : (user ? 8 : 4) / (mobile ? 2 : 1);
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
@@ -138,13 +64,13 @@ export function ExperienceCards({
     profile,
     offset,
     attempt,
-    featured,
+    limit,
     filters,
   ]);
   useEffect(() => {
     if (loading) return;
     let active = true;
-    const path = `${personalized ? "" : "/public"}/explorer?offset=${offset}&limit=${featured || !user ? 4 : 8}&${filters}`;
+    const path = `${personalized ? "" : "/public"}/explorer?offset=${offset}&limit=${limit}&${filters}`;
     const request = personalized ? api<Page>(path) : publicApi<Page>(path);
     request
       .then((data) => {
@@ -156,25 +82,15 @@ export function ExperienceCards({
     return () => {
       active = false;
     };
-  }, [key, loading, personalized, offset, featured, filters]);
+  }, [key, loading, personalized, offset, limit, filters]);
   useEffect(() => {
     setOffset(0);
-  }, [user?.id, profile, filters]);
+  }, [user?.id, profile, filters, limit]);
   const current = state.key === key ? state : null;
   useEffect(() => {
     onTotalChange?.(current?.data?.total ?? null);
   }, [current?.data?.total, onTotalChange]);
-  if (filters && current?.data?.items.length === 0)
-    return (
-      <p role="status">
-        Aucun repas ne correspond à ces filtres. Essayez une autre recherche.
-      </p>
-    );
-  if (
-    (!user && !current?.data?.items.length) ||
-    current?.data?.items.length === 0
-  )
-    return <DiscoveryCards featured={featured} signedIn={!!user} />;
+  const nextOffset = current?.data?.nextOffset;
   return (
     <div className="pm-suggestions" id={featured ? "cartes" : undefined}>
       {loading || !current ? (
@@ -182,20 +98,47 @@ export function ExperienceCards({
       ) : current.error ? (
         <div role="alert">
           <p>{current.error}</p>
-          <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+          <button
+            className="pm-button pm-button--outline"
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
             Réessayer
           </button>
         </div>
+      ) : !current.data?.items.length ? (
+        <div className="pm-suggestions__empty" role="status">
+          <p>
+            {filters
+              ? "Aucun repas ne correspond à ces filtres. Essayez une autre recherche."
+              : personalized
+                ? "Aucune table compatible avec votre profil pour le moment."
+                : "Aucune table disponible pour le moment."}
+          </p>
+          {offset > 0 ? (
+            <button
+              type="button"
+              className="pm-button pm-button--outline"
+              onClick={() => setOffset(0)}
+            >
+              Revenir à la première page
+            </button>
+          ) : (
+            filters && (
+              <button
+                type="reset"
+                form="explorer-search"
+                className="pm-button pm-button--outline"
+              >
+                Effacer les filtres
+              </button>
+            )
+          )}
+        </div>
       ) : (
         <>
-          {!current.data?.items.length && (
-            <p>
-              Aucune table {personalized ? "compatible avec votre profil " : ""}
-              pour le moment. Revenez bientôt découvrir les prochains repas.
-            </p>
-          )}
           <div className="pm-suggestions__grid">
-            {current.data?.items.map((card) => (
+            {current.data.items.map((card) => (
               <TableCard
                 key={card.contextId}
                 host={card.firstName}
@@ -218,26 +161,37 @@ export function ExperienceCards({
               />
             ))}
           </div>
-          {!featured && !user && current.data?.nextOffset != null && (
-            <LockedPreview />
+          {!featured && !user && nextOffset != null && (
+            <LockedPreview items={current.data.items} />
           )}
-          {!featured && !!user && (
+          {!featured && !user && (
+            <a
+              className="pm-explorer__login pm-button pm-button--red"
+              href="#/connexion"
+            >
+              Se connecter <span aria-hidden="true">→</span>
+            </a>
+          )}
+          {!featured && !!user && (offset > 0 || nextOffset != null) && (
             <nav
               className="pm-explorer__pagination"
               aria-label="Pages des tables"
             >
               {offset > 0 && (
-                <button onClick={() => setOffset(Math.max(0, offset - 8))}>
+                <button
+                  className="pm-button pm-button--outline"
+                  onClick={() => setOffset(Math.max(0, offset - limit))}
+                >
                   Précédent
                 </button>
               )}
-              {current.data?.nextOffset != null && (
+              {nextOffset != null && (
                 <button
                   className="pm-button pm-button--red"
                   type="button"
-                  onClick={() => setOffset(current.data!.nextOffset!)}
+                  onClick={() => setOffset(nextOffset)}
                 >
-                  Voir plus <span aria-hidden="true">+</span>
+                  Voir plus <span aria-hidden="true">{mobile ? "↓" : "+"}</span>
                 </button>
               )}
             </nav>

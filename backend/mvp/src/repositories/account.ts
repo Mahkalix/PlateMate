@@ -1,6 +1,13 @@
 import type pg from "pg";
 import { AuthError } from "../services/auth.js";
 import { mealSection, type Table } from "../services/account.js";
+
+const hostRating = `SELECT avg(r.rating)::float FROM reviews r
+  JOIN bookings rb ON rb.id=r.booking_id AND rb.guest_id=r.author_id
+  JOIN context_slots rs ON rs.id=rb.slot_id
+  JOIN contexts rc ON rc.id=rs.context_id AND rc.host_id=r.subject_id
+  WHERE rb.status='completed'`;
+
 export class AccountRepository {
   constructor(private db: pg.Pool) {}
   async table(actor: string) {
@@ -23,7 +30,7 @@ export class AccountRepository {
     const { rows } = await this.db.query(
       `
       SELECT u.email,u.created_at AS "memberSince",EXISTS(SELECT 1 FROM host_profiles WHERE user_id=$1) AS "isHost",
-      (SELECT avg(r.rating)::float FROM reviews r JOIN bookings b ON b.id=r.booking_id JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id WHERE c.host_id=$1 AND r.subject_id=$1) AS "averageRating",
+      (${hostRating} AND r.subject_id=$1) AS "averageRating",
       (SELECT count(DISTINCT s.id)::int FROM context_slots s JOIN contexts c ON c.id=s.context_id JOIN bookings b ON b.slot_id=s.id WHERE c.host_id=$1 AND b.status='completed') AS "mealsHosted",
       (SELECT count(DISTINCT b.guest_id)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id WHERE c.host_id=$1 AND b.status='completed') AS "guestsMet",
       (SELECT count(DISTINCT c.host_id)::int FROM bookings b JOIN context_slots s ON s.id=b.slot_id JOIN contexts c ON c.id=s.context_id WHERE b.guest_id=$1 AND b.status='completed') AS "hostsMet",
@@ -64,7 +71,7 @@ export class AccountRepository {
       s.id AS "slotId",c.id AS "contextId",c.title,s.starts_at AS "startsAt",c.host_id AS "hostId",
       p.details->>'firstName' AS "hostFirstName",left(p.details->>'lastName',1) AS "hostLastInitial",
       coalesce(p.details->'publicInterests','[]'::jsonb) AS "hostPublicInterests",
-      (SELECT avg(r.rating)::float FROM reviews r WHERE r.subject_id=c.host_id) AS "hostRating",
+      (${hostRating} AND r.subject_id=c.host_id) AS "hostRating",
       (SELECT count(DISTINCT hosted.id)::int FROM context_slots hosted JOIN contexts hc ON hc.id=hosted.context_id JOIN bookings hb ON hb.slot_id=hosted.id WHERE hc.host_id=c.host_id AND hb.status='completed') AS "hostMealsHosted",
       CASE WHEN b.status='accepted' THEN coalesce(nullif(c.details->'address','null'::jsonb),h.details->'address') ELSE NULL END AS address,
       (SELECT rating FROM reviews WHERE booking_id=b.id AND author_id=$1) AS "myRating",

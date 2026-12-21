@@ -43,7 +43,7 @@ export function AboutPage() {
         </div>
         <section className="pm-about__mission">
           <h1>
-            Notre <br />
+            <span>Notre</span> <br />
             mission
           </h1>
           <div>
@@ -76,7 +76,9 @@ export function AboutPage() {
           </div>
         </section>
         <section className="pm-about__values">
-          <h2>Nos valeurs</h2>
+          <h2>
+            <span>Nos</span> valeurs
+          </h2>
           <div>
             {values.map(([name, text]) => (
               <article key={name}>

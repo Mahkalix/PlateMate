@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useState,
+  useRef,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -12,11 +13,11 @@ import { HomeHeader } from "../sections/HomeHeader";
 import { HomeFooter } from "../sections/HomeFooter";
 import { ProfileDetails } from "../components/ProfileDetails";
 import type { Profile } from "../profile";
-import { courseLabels } from "../meal";
 
 type Summary = {
   isHost: boolean;
   email: string;
+  memberSince?: string;
   mealsHosted: number;
   hostsMet: number;
   guestsMet: number;
@@ -35,35 +36,6 @@ type Table = {
     city: string;
     instructions: string;
   } | null;
-};
-type Card = {
-  hostId: string;
-  contextId: string;
-  contextTitle: string;
-  firstName: string;
-  city: string;
-  kind: string;
-  ambience: string;
-  description?: string;
-  mealDescription?: string;
-  coverImage?: string | null;
-  menu?: {
-    title: string;
-    description: string;
-    allergens: string[];
-    course: keyof typeof courseLabels;
-    photo: string | null;
-  }[];
-  houseRules?: string[];
-  languages?: string[];
-  themes?: string[];
-  neighborhood?: string;
-  isVerified?: boolean;
-  averageRating?: number | null;
-  reviewCount?: number;
-  guestsWelcomed?: number;
-  contributionCents?: number;
-  slots?: { id: string; startsAt: string; remainingPlaces: number }[];
 };
 type Booking = {
   id: string;
@@ -339,6 +311,7 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
   const session = useSession();
   const summary = useLoad<Summary>("/me/account-summary");
   const p = session.profile;
+  const completion = session.badges?.completeness;
   if (!p || !summary.data)
     return (
       <Shell title="Mon profil">
@@ -348,22 +321,20 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
   return (
     <Shell title="Mon profil" name={p.firstName}>
       <div className="pm-profile__stats">
-        <div>
-          <strong
-            className={
-              host && summary.data.averageRating == null
-                ? "is-pending"
-                : undefined
-            }
-          >
-            {host
-              ? summary.data.averageRating == null
+        {host && (
+          <div>
+            <strong
+              className={
+                summary.data.averageRating == null ? "is-pending" : undefined
+              }
+            >
+              {summary.data.averageRating == null
                 ? "À venir"
-                : `${summary.data.averageRating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`
-              : summary.data.mealsAttended}
-          </strong>
-          <span>{host ? "Note moyenne" : "Repas partagés"}</span>
-        </div>
+                : `${summary.data.averageRating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`}
+            </strong>
+            <span>Note moyenne</span>
+          </div>
+        )}
         <div>
           <strong>
             {host ? summary.data.mealsHosted : summary.data.hostsMet}
@@ -379,50 +350,74 @@ export function ConnectedProfile({ host = false }: { host?: boolean }) {
       </div>
       <div className="pm-profile__columns">
         <aside className="pm-profile__sidebar">
+          {host && summary.data.isHost && completion != null && (
+            <section className="pm-profile__aside-card pm-profile__completion">
+              <h3>Profil complété à {completion} %</h3>
+              <progress
+                max={100}
+                value={completion}
+                aria-label="Champs obligatoires du profil"
+              />
+              <p>
+                {completion === 100
+                  ? "Tous les champs obligatoires sont renseignés."
+                  : "Complétez vos informations personnelles et vos préférences."}
+              </p>
+            </section>
+          )}
           <section className="pm-profile__aside-card">
             <h3>Ce que voient les {host ? "invités" : "hôtes"}</h3>
             <p>
-              Votre profil public aide les autres membres à mieux vous
-              connaître.
+              {host
+                ? "Votre profil public aide les invités à choisir une table où ils se sentiront bien."
+                : "Votre profil permet aux hôtes de mieux vous connaître avant de vous accueillir."}
             </p>
             <ul>
               {[
-                "Prénom et initiale",
+                "Prénom et initiale du nom",
                 "Présentation et intérêts publics",
-                "Jamais : coordonnées et adresse exacte",
-              ].map((label, i) => (
+                ...(host ? ["Votre table et vos avis"] : []),
+              ].map((label) => (
                 <li key={label}>
-                  <span className={i === 2 ? "is-private" : ""}>
-                    <img
-                      src={
-                        i === 2 ? "/account/c514b.svg" : "/account/af22f.svg"
-                      }
-                      alt=""
-                    />
+                  <span>
+                    <img src="/account/af22f.svg" alt="" />
                   </span>
                   {label}
                 </li>
               ))}
+              <li>
+                <span className="is-private">
+                  <img src="/account/c514b.svg" alt="" />
+                </span>
+                Coordonnées et adresse hors du profil public
+              </li>
             </ul>
           </section>
         </aside>
         <div className="pm-profile__details">
-          <ProfileDetails profile={p} email={summary.data.email} />
-          {host &&
-            (summary.data.isHost ? (
-              <>
-                <HostDefaults />
-                <TableForm />
-              </>
-            ) : (
-              <section className="pm-profile__card">
-                <h2>Devenir hôte</h2>
-                <p>Présentez votre table et préparez votre espace hôte.</p>
-                <a className="pm-button pm-button--red" href="#/candidature">
-                  Commencer ma candidature
-                </a>
-              </section>
-            ))}
+          <ProfileDetails
+            profile={p}
+            email={summary.data.email}
+            host={host}
+            mealsAttended={summary.data.mealsAttended}
+            memberSince={summary.data.memberSince}
+          >
+            {host &&
+              (summary.data.isHost ? (
+                <>
+                  <TableForm />
+                  <HostDefaults />
+                </>
+              ) : (
+                <section className="pm-profile__card">
+                  <h2>Devenir hôte</h2>
+                  <p>Présentez votre table et préparez votre espace hôte.</p>
+                  <a className="pm-button pm-button--red" href="#/candidature">
+                    Commencer ma candidature
+                  </a>
+                </section>
+              ))}
+          </ProfileDetails>
         </div>
       </div>
     </Shell>
@@ -439,8 +434,8 @@ function HostDefaults() {
     return <LoadState error={state.error} retry={state.reload} />;
   const details = state.data.application?.details;
   return (
-    <section className="pm-profile__card">
-      <h3>Vos paramètres d’accueil</h3>
+    <details className="pm-profile__options">
+      <summary>Vos paramètres d’accueil</summary>
       {details ? (
         <p>
           {details.capacity} personnes maximum ·{" "}
@@ -458,449 +453,166 @@ function HostDefaults() {
       <a className="pm-history__link" href="#/candidature">
         Modifier mes informations d’hôte
       </a>
-    </section>
+    </details>
   );
 }
 function TableForm() {
   const state = useLoad<{ table: Partial<Table> }>("/me/table");
+  const [savedTable, setSavedTable] = useState<Table | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const fields = useRef<HTMLDivElement>(null);
+  const edit = useRef<HTMLButtonElement>(null);
+  const collapsed = !editing;
   if (!state.data)
     return <LoadState error={state.error} retry={state.reload} />;
-  const t = state.data.table;
+  const t = savedTable ?? state.data.table;
   return (
-    <ActionForm
-      submit={(data) =>
-        api(
-          "/me/table",
-          json("PUT", {
-            specialties: tags(data.get("specialties")),
-            supportedDiets: tags(data.get("supportedDiets")),
-            languages: tags(data.get("tableLanguages")),
-            additionalInformation: String(data.get("additionalInformation")),
-            address: data.get("street")
-              ? {
-                  street: String(data.get("street")),
-                  postalCode: String(data.get("postalCode")),
-                  city: String(data.get("tableCity")),
-                  instructions: String(data.get("instructions")),
-                }
-              : null,
-          }),
-        )
-      }
-    >
+    <section className="pm-profile__section pm-profile__table">
       <h2>Ma table</h2>
-      <p>
-        Votre adresse est réservée aux invités dont la réservation est acceptée.
-      </p>
-      <Field
-        name="specialties"
-        label="Spécialités (virgules)"
-        value={t.specialties?.join(", ")}
-        maxLength={1944}
-      />
-      <Field
-        name="supportedDiets"
-        label="Régimes proposés (virgules)"
-        value={t.supportedDiets?.join(", ")}
-        maxLength={1944}
-      />
-      <Field
-        name="tableLanguages"
-        label="Langues de la table (virgules)"
-        value={t.languages?.join(", ")}
-        required
-        maxLength={1944}
-      />
-      <Field
-        name="additionalInformation"
-        label="Informations complémentaires"
-        value={t.additionalInformation}
-        maxLength={1000}
-      />
-      <Field
-        name="street"
-        label="Rue (laisser vide pour retirer l'adresse)"
-        value={t.address?.street}
-        maxLength={200}
-      />
-      <Field
-        name="postalCode"
-        label="Code postal"
-        value={t.address?.postalCode}
-        maxLength={20}
-      />
-      <Field
-        name="tableCity"
-        label="Ville de la table"
-        value={t.address?.city}
-      />
-      <Field
-        name="instructions"
-        label="Instructions d'accès"
-        value={t.address?.instructions}
-        maxLength={500}
-      />
-    </ActionForm>
+      {collapsed && (
+        <div className="pm-profile__card pm-profile__table-summary">
+          {(
+            [
+              ["Spécialités", t.specialties],
+              ["Régimes possibles", t.supportedDiets],
+              ["Langues parlées", t.languages],
+            ] as const
+          ).map(([label, values]) => (
+            <div key={label}>
+              <h3>{label}</h3>
+              <p>
+                {values?.length
+                  ? values.map((value) => <span key={value}>{value}</span>)
+                  : "Non renseigné"}
+              </p>
+            </div>
+          ))}
+          <div>
+            <h3>Infos complémentaires</h3>
+            <p>{t.additionalInformation || "Non renseigné"}</p>
+          </div>
+          <div className="pm-profile__actions">
+            <button
+              type="button"
+              ref={edit}
+              className="pm-profile__edit"
+              aria-label="Modifier ma table"
+              onClick={() => {
+                setSaved(false);
+                setEditing(true);
+                requestAnimationFrame(() =>
+                  fields.current?.querySelector("input")?.focus(),
+                );
+              }}
+            >
+              <img src="/account/ce5a3.svg" alt="" />
+              <span>Modifier</span>
+            </button>
+          </div>
+          {saved && <p role="status">Enregistré.</p>}
+        </div>
+      )}
+      <div hidden={collapsed} ref={fields}>
+        <ActionForm
+          key={String(editing)}
+          submit={async (data) => {
+            const { table } = await api<{ table: Table }>(
+              "/me/table",
+              json("PUT", {
+                specialties: tags(data.get("specialties")),
+                supportedDiets: tags(data.get("supportedDiets")),
+                languages: tags(data.get("tableLanguages")),
+                additionalInformation: String(
+                  data.get("additionalInformation"),
+                ),
+                address: data.get("street")
+                  ? {
+                      street: String(data.get("street")),
+                      postalCode: String(data.get("postalCode")),
+                      city: String(data.get("tableCity")),
+                      instructions: String(data.get("instructions")),
+                    }
+                  : null,
+              }),
+            );
+            setSavedTable(table);
+            setSaved(true);
+            setEditing(false);
+            requestAnimationFrame(() => edit.current?.focus());
+          }}
+        >
+          <button
+            type="button"
+            className="pm-history__link"
+            onClick={() => {
+              setEditing(false);
+              requestAnimationFrame(() => edit.current?.focus());
+            }}
+          >
+            Annuler la modification
+          </button>
+          <p className="pm-profile__privacy">
+            <img src="/account/fb0e2.svg" alt="" />
+            Votre adresse est réservée aux invités dont la réservation est
+            acceptée.
+          </p>
+          <Field
+            name="specialties"
+            label="Spécialités (virgules)"
+            value={t.specialties?.join(", ")}
+            maxLength={1944}
+          />
+          <Field
+            name="supportedDiets"
+            label="Régimes proposés (virgules)"
+            value={t.supportedDiets?.join(", ")}
+            maxLength={1944}
+          />
+          <Field
+            name="tableLanguages"
+            label="Langues de la table (virgules)"
+            value={t.languages?.join(", ")}
+            required
+            maxLength={1944}
+          />
+          <Field
+            name="additionalInformation"
+            label="Informations complémentaires"
+            value={t.additionalInformation}
+            maxLength={1000}
+          />
+          <Field
+            name="street"
+            label="Rue (laisser vide pour retirer l'adresse)"
+            value={t.address?.street}
+            maxLength={200}
+          />
+          <Field
+            name="postalCode"
+            label="Code postal"
+            value={t.address?.postalCode}
+            maxLength={20}
+          />
+          <Field
+            name="tableCity"
+            label="Ville de la table"
+            value={t.address?.city}
+          />
+          <Field
+            name="instructions"
+            label="Instructions d'accès"
+            value={t.address?.instructions}
+            maxLength={500}
+          />
+        </ActionForm>
+      </div>
+    </section>
   );
 }
 
 export function ConnectedExplorer() {
   return <ExplorerPage />;
-}
-
-export function Experience({
-  hostId,
-  contextId,
-}: {
-  hostId: string;
-  contextId: string;
-}) {
-  const state = useLoad<Card>(
-    `/profiles/${encodeURIComponent(hostId)}/contexts/${encodeURIComponent(contextId)}`,
-  );
-  return (
-    <div className="app pm-inner-page">
-      <HomeHeader />
-      <main id="contenu-principal" tabIndex={-1} className="pm-experience">
-        <nav aria-label="Fil d’Ariane" className="pm-experience__breadcrumb">
-          <a href="#accueil">Accueil</a>
-          <span>/</span>
-          <a href="#/explorer">Explorer</a>
-          <span>/</span>
-          <span>{state.data?.contextTitle || "Expérience"}</span>
-        </nav>
-        {!state.data ? (
-          <LoadState error={state.error} retry={state.reload} />
-        ) : (
-          <div className="pm-experience__layout">
-            <div className="pm-experience__details">
-              <header className="pm-experience__hero">
-                {state.data.coverImage && (
-                  <img
-                    className="pm-experience__cover"
-                    src={state.data.coverImage}
-                    alt=""
-                  />
-                )}
-                <p>
-                  {state.data.kind} · {state.data.city}
-                </p>
-                <h1>{state.data.contextTitle}</h1>
-                <p>
-                  Chez {state.data.firstName}
-                  {state.data.isVerified && (
-                    <span className="pm-experience__verified">
-                      <img src="/account/447fc.svg" alt="" /> Hôte vérifié
-                    </span>
-                  )}
-                </p>
-              </header>
-              <section className="pm-experience__section">
-                <h2>{state.data.menu?.length ? "Le menu" : "Le repas"}</h2>
-                {state.data.mealDescription && (
-                  <p>{state.data.mealDescription}</p>
-                )}
-                {!!state.data.menu?.length && (
-                  <div className="pm-experience__menu">
-                    {state.data.menu.map((dish, index) => (
-                      <article key={index}>
-                        {dish.photo && (
-                          <img
-                            src={dish.photo}
-                            alt={dish.title}
-                            loading="lazy"
-                          />
-                        )}
-                        <div>
-                          <span>{courseLabels[dish.course]}</span>
-                          <h3>{dish.title}</h3>
-                          <p>{dish.description}</p>
-                          {dish.allergens.length > 0 && (
-                            <p className="pm-experience__allergens">
-                              Allergènes : {dish.allergens.join(", ")}
-                            </p>
-                          )}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-                <dl className="pm-experience__facts">
-                  <div>
-                    <dt>Cuisine</dt>
-                    <dd>{state.data.kind}</dd>
-                  </div>
-                  <div>
-                    <dt>Ambiance</dt>
-                    <dd>{state.data.ambience}</dd>
-                  </div>
-                  {!!state.data.languages?.length && (
-                    <div>
-                      <dt>Langues</dt>
-                      <dd>{state.data.languages.join(", ")}</dd>
-                    </div>
-                  )}
-                  {!!state.data.themes?.length && (
-                    <div>
-                      <dt>Autour de la table</dt>
-                      <dd>{state.data.themes.join(", ")}</dd>
-                    </div>
-                  )}
-                </dl>
-              </section>
-              <BookingTicket key={contextId} card={state.data} />
-              <ExperienceReviews
-                hostId={hostId}
-                rating={state.data.averageRating}
-                count={state.data.reviewCount}
-              />
-              <section className="pm-experience__section">
-                <h2>À savoir avant de venir</h2>
-                <div className="pm-experience__facts">
-                  <div>
-                    <h3>Lieu du repas</h3>
-                    <p>
-                      {state.data.city}
-                      {state.data.neighborhood &&
-                        ` · ${state.data.neighborhood}`}
-                    </p>
-                    <p>
-                      L’adresse est visible dans votre réservation une fois
-                      acceptée.
-                    </p>
-                  </div>
-                  <div>
-                    <h3>Contraintes alimentaires</h3>
-                    <p>
-                      Contactez l’hôte pour préciser vos besoins avant de
-                      réserver.
-                    </p>
-                  </div>
-                </div>
-                {!!state.data.houseRules?.length && (
-                  <div>
-                    <h3>Règles de la maison</h3>
-                    <p>
-                      {state.data.houseRules
-                        .map(
-                          (rule) =>
-                            ({
-                              pets: "Animaux acceptés",
-                              smoking: "Fumeur accepté",
-                              accessible:
-                                "Accessible aux personnes à mobilité réduite",
-                            })[rule],
-                        )
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                )}
-              </section>
-              <section className="pm-experience__section">
-                <h2>Votre hôte</h2>
-                <div className="pm-experience__host">
-                  <span className="pm-messages__avatar" aria-hidden="true">
-                    {state.data.firstName.slice(0, 1)}
-                  </span>
-                  <h3>{state.data.firstName}</h3>
-                  {state.data.guestsWelcomed != null && (
-                    <p>{state.data.guestsWelcomed} convives accueillis</p>
-                  )}
-                </div>
-                {state.data.description && <p>{state.data.description}</p>}
-                <a
-                  className="pm-button pm-button--outline"
-                  href={`#/messages/${encodeURIComponent(hostId)}`}
-                >
-                  Contacter
-                </a>
-              </section>
-            </div>
-          </div>
-        )}
-      </main>
-      <HomeFooter />
-    </div>
-  );
-}
-
-function BookingTicket({ card }: { card: Card }) {
-  const available =
-    card.slots?.filter((slot) => slot.remainingPlaces > 0) || [];
-  const [selectedId, setSelectedId] = useState(available[0]?.id || "");
-  const [partySize, setPartySize] = useState(1);
-  const selected = available.find((slot) => slot.id === selectedId);
-  const total = (
-    ((card.contributionCents || 0) * partySize) /
-    100
-  ).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
-  return (
-    <aside className="pm-ticket">
-      <h2>PlateMate</h2>
-      <p className="pm-ticket__meal">
-        {card.contextTitle}
-        <br />
-        Chez {card.firstName}
-      </p>
-      {!selected ? (
-        <p>Aucun créneau disponible.</p>
-      ) : (
-        <ActionForm
-          submitLabel="Réserver ce repas"
-          success="Demande envoyée à l’hôte. Retrouvez-la dans Mes repas."
-          submit={(data) =>
-            api(
-              "/bookings",
-              json("POST", {
-                slotId: selected.id,
-                partySize: Number(data.get("partySize")),
-              }),
-            )
-          }
-        >
-          <fieldset className="pm-ticket__dates">
-            <legend>Choisir une date</legend>
-            {available.map((slot) => (
-              <label key={slot.id}>
-                <input
-                  type="radio"
-                  name="slot"
-                  value={slot.id}
-                  checked={selected.id === slot.id}
-                  onChange={() => {
-                    setSelectedId(slot.id);
-                    setPartySize(1);
-                  }}
-                />
-                <span>
-                  {date(slot.startsAt)}
-                  <small>{slot.remainingPlaces} places disponibles</small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <label>
-            Invités
-            <input
-              name="partySize"
-              type="number"
-              min={1}
-              max={selected.remainingPlaces}
-              value={partySize}
-              required
-              onChange={(event) => setPartySize(Number(event.target.value))}
-            />
-          </label>
-          <div className="pm-ticket__total">
-            <span>Total</span>
-            <strong>{total}</strong>
-          </div>
-          <p className="pm-ticket__help">
-            La réservation est soumise à la confirmation de l’hôte.
-          </p>
-        </ActionForm>
-      )}
-      <a className="pm-history__link" href="#/mes-repas/invite">
-        Voir mes demandes
-      </a>
-    </aside>
-  );
-}
-
-function ExperienceReviews({
-  hostId,
-  rating,
-  count,
-}: {
-  hostId: string;
-  rating?: number | null;
-  count?: number;
-}) {
-  const [sort, setSort] = useState("recent");
-  const [offset, setOffset] = useState(0);
-  const state = useLoad<{
-    items: {
-      authorFirstName: string;
-      rating: number;
-      comment: string;
-      createdAt: string;
-    }[];
-    nextOffset: number | null;
-  }>(
-    `/profiles/${encodeURIComponent(hostId)}/reviews?sort=${sort}&offset=${offset}&limit=4`,
-  );
-  return (
-    <section className="pm-experience__section">
-      <div className="pm-experience__review-heading">
-        <h2>
-          {rating != null
-            ? `${rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} · ${count || 0} avis`
-            : "Les avis"}
-        </h2>
-        <label>
-          Trier
-          <select
-            value={sort}
-            onChange={(event) => {
-              setSort(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="recent">Plus récents</option>
-            <option value="highest">Meilleures notes</option>
-            <option value="lowest">Notes les plus basses</option>
-          </select>
-        </label>
-      </div>
-      {!state.data ? (
-        <LoadState error={state.error} retry={state.reload} />
-      ) : (
-        <>
-          {state.data.items.length === 0 ? (
-            <p>Aucun avis pour le moment.</p>
-          ) : (
-            <div className="pm-experience__reviews">
-              {state.data.items.map((review, index) => (
-                <article key={`${review.createdAt}-${index}`}>
-                  <header>
-                    <strong>{review.authorFirstName}</strong>
-                    <span aria-label={`${review.rating} sur 5`}>
-                      {review.rating}/5
-                    </span>
-                  </header>
-                  <p>{review.comment}</p>
-                </article>
-              ))}
-            </div>
-          )}
-          <nav
-            aria-label="Pages des avis"
-            className="pm-experience__review-pages"
-          >
-            {offset > 0 && (
-              <button
-                type="button"
-                className="pm-history__link"
-                onClick={() => setOffset(Math.max(0, offset - 4))}
-              >
-                Avis précédents
-              </button>
-            )}
-            {state.data.nextOffset != null && (
-              <button
-                type="button"
-                className="pm-button pm-button--red"
-                onClick={() => setOffset(state.data!.nextOffset!)}
-              >
-                Voir plus d’avis
-              </button>
-            )}
-          </nav>
-        </>
-      )}
-    </section>
-  );
 }
 
 export function ConnectedMeals({ host = false }: { host?: boolean }) {

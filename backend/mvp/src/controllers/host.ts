@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { RequestHandler } from "express";
 import type pg from "pg";
-import { mealInput } from "../services/meal.js";
+import { directMealInput } from "../services/meal.js";
 import { insertMeal } from "../repositories/meals.js";
 export function hostController(db: pg.Pool) {
   const register: RequestHandler = async (req, res) => {
@@ -19,7 +19,7 @@ export function hostController(db: pg.Pool) {
     res.status(201).json({ hostId: result.rows[0].user_id });
   };
   const publish: RequestHandler = async (req, res) => {
-    const p = mealInput.parse(req.body);
+    const p = directMealInput.parse(req.body);
     res.status(201).json(await insertMeal(db, res.locals.identity.user.id, p));
   };
   return { register, publish };

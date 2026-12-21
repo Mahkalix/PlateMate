@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="apple">
+<mask id="stroke0_0_71" fill="white">
+<path d="M18.3333 10C18.3333 17.5 14.1667 19.1666 10 18.3333C5.83333 19.1666 1.66667 17.5 1.66667 10C1.66667 2.5 5 2.49998 10 4.16669C14.1667 2.49998 18.3333 2.5 18.3333 10Z"/>
+</mask>
+<path id="Ellipse" d="M18.3333 10C18.3333 17.5 14.1667 19.1666 10 18.3333C5.83333 19.1666 1.66667 17.5 1.66667 10C1.66667 2.5 5 2.49998 10 4.16669C14.1667 2.49998 18.3333 2.5 18.3333 10Z" stroke-width="2.5" stroke="#FAF4D4" mask="url(#stroke0_0_71)"/>
+<path id="Vector" d="M10 4.58333C10 2.5 9.16667 1.66667 7.5 1.66667" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" stroke="#FAF4D4"/>
+</g>
+</svg>

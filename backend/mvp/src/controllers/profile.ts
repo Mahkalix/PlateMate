@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { profileInput } from "../services/profile.js";
+import { completeness, profileInput } from "../services/profile.js";
 import { ProfileRepository } from "../repositories/profile.js";
 import { z } from "zod";
 export function profileController(repo: ProfileRepository) {
@@ -7,9 +7,11 @@ export function profileController(repo: ProfileRepository) {
     res.json(await repo.owner(res.locals.identity.user.id));
   };
   const save: RequestHandler = async (req, res) => {
-    const profile = profileInput.parse(req.body);
-    await repo.save(res.locals.identity.user.id, profile);
-    res.json({ profile });
+    const profile = await repo.save(
+      res.locals.identity.user.id,
+      profileInput.parse(req.body),
+    );
+    res.json({ profile, badges: { completeness: completeness(profile) } });
   };
   const patch: RequestHandler = async (req, res) => {
     const input = z
@@ -24,9 +26,8 @@ export function profileController(repo: ProfileRepository) {
       .strict()
       .refine((p) => Object.keys(p).length > 0)
       .parse(req.body);
-    res.json({
-      profile: await repo.save(res.locals.identity.user.id, input, true),
-    });
+    const profile = await repo.save(res.locals.identity.user.id, input, true);
+    res.json({ profile, badges: { completeness: completeness(profile) } });
   };
   return { read, save, patch };
 }

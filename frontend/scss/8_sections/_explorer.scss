@@ -135,6 +135,13 @@
   }
   &__filter-root {
     position: relative;
+    display: flex;
+    align-items: center;
+    margin-top: 3.2rem;
+  }
+  &__count {
+    font-weight: 600;
+    display: none;
   }
   &__filter-panel {
     position: absolute;
@@ -274,29 +281,8 @@
     gap: 1.2rem;
     margin-top: 2.4rem;
   }
-  &__more {
-    margin-top: 2.4rem;
-    text-align: center;
-
-    summary {
-      list-style: none;
-      cursor: pointer;
-    }
-
-    summary::-webkit-details-marker {
-      display: none;
-    }
-
-    summary span::before {
-      content: "+";
-    }
-
-    &[open] summary span::before {
-      content: "−";
-    }
-  }
   &__pagination .pm-button span,
-  &__more summary span {
+  &__login span {
     display: grid;
     place-items: center;
     width: 1.6rem;
@@ -309,7 +295,7 @@
     display: flex;
     align-items: center;
     gap: 0.8rem;
-    margin: 3.2rem 0 0 auto;
+    margin-left: auto;
     padding: 0.8rem 1.6rem;
     background: transparent;
     border: 1px solid;
@@ -322,9 +308,8 @@
   &__tools + &__content {
     padding-top: 3.2rem;
   }
-  &__notice {
-    font-size: 1.2rem;
-    margin: 1.6rem 0 0;
+  .pm-suggestions > &__login {
+    display: none;
   }
   .pm-suggestions {
     margin: 0;
@@ -334,9 +319,6 @@
   }
   .pm-table-card__mobile-details {
     display: none;
-  }
-  .pm-discovery-cards {
-    gap: 3.2rem 3.6rem;
   }
   .pm-explorer__locked {
     margin-top: 3.2rem;
@@ -426,16 +408,83 @@
   }
   @media (max-width: 600px) {
     --explorer-gutter: 1.6rem;
-    &__cuisines {
-      grid-auto-columns: minmax(12rem, 70%);
+    &__heading {
+      padding: 2.4rem;
+      h1 {
+        font-size: clamp(2.9rem, 9.16vw, 3.6rem);
+      }
+      p {
+        font-size: 1.6rem;
+        line-height: 1.375;
+        font-weight: 400;
+      }
+    }
+    .app &__banner {
+      min-height: 4.6rem;
+      justify-content: flex-start;
+      padding: 0.8rem 2.4rem;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    &__tools {
+      padding-top: 1.6rem;
     }
     &__search {
-      border-radius: 2rem;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.2rem;
+      background: transparent;
+      box-shadow: none;
+      border-radius: 0;
+      padding: 0;
+      margin-bottom: 2.4rem;
       label {
+        display: grid;
+        position: relative;
+        align-content: center;
+        grid-template-columns: minmax(0, 1fr);
         min-width: 0;
-        padding-left: 0.8rem;
+        min-height: 8rem;
+        padding: 1rem 1rem 1rem 4.4rem;
+        border: 1px solid #c9cdd5;
+        background: white;
+        border-radius: 1.2rem;
+        gap: 0.4rem;
+      }
+      label:first-child {
+        min-height: 6.4rem;
+      }
+      label > span:first-child {
+        font-size: 1.2rem;
+        line-height: 1.2;
+        letter-spacing: normal;
+      }
+      label img {
+        position: absolute;
+        left: 1.2rem;
+        top: 50%;
+        transform: translateY(-50%);
+      }
+      input,
+      .pm-explorer__date-placeholder {
+        font-size: 1.4rem;
+        line-height: 2rem;
+        padding: 0;
+      }
+      input::placeholder {
+        color: var(--pm-ink);
+        opacity: 1;
+      }
+      .pm-explorer__date {
+        margin: 0;
+        input::-webkit-calendar-picker-indicator {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          opacity: 0;
+          padding: 0;
+        }
       }
       label:first-child,
       .pm-button {
@@ -443,24 +492,68 @@
       }
       .pm-button {
         min-height: 4.8rem;
-        justify-content: center;
+        font-weight: 600;
+        padding-block: 0.8rem;
+        img {
+          order: -1;
+        }
       }
     }
-    &__heading {
-      padding: 2.4rem var(--explorer-gutter);
-      h1 {
-        font-size: 3.6rem;
-      }
+    &__slider {
+      position: relative;
+      margin-inline: -1.6rem;
     }
     &__slider > button {
-      flex-basis: 4.4rem;
+      position: absolute;
+      width: 4.4rem;
       height: 4.4rem;
+      z-index: 1;
+      background: var(--pm-cream);
+      &:last-child {
+        right: 0.8rem;
+      }
+      &:first-child {
+        left: 0.8rem;
+      }
+      &:not(:focus-visible) {
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+    &__cuisines {
+      --cuisine-gap: 1.2rem;
+      grid-auto-columns: 10.4rem;
+      padding: 0.8rem 1.6rem;
+      scroll-padding-inline: 1.6rem;
+      margin-block: -0.8rem;
+    }
+    .pm-cuisine {
+      padding: 1rem 0.8rem 0.7rem;
+      font:
+        600 1.4rem/1.2 "DM Sans Variable",
+        sans-serif;
+      box-shadow: none;
+      > span {
+        width: 7.6rem;
+      }
     }
     &__categories h2 {
       font-size: 2.2rem;
+      line-height: 1.2;
     }
-    &__heading p {
-      font-size: 1.6rem;
+    &__filter-root {
+      margin-top: 2.4rem;
+    }
+    &__filter-root &__filter-toggle {
+      min-height: 4.4rem;
+      font-size: 1.4rem;
+      font-weight: 500;
+    }
+    &__count {
+      display: block;
+    }
+    &__tools + &__content {
+      padding-top: 2.4rem;
     }
   }
 
@@ -518,12 +611,59 @@
     }
   }
   @media (max-width: 600px) {
+    &__content {
+      padding: 3.2rem 0.8rem;
+    }
     &__cards {
-      grid-template-columns: minmax(0, 29.6rem);
-      justify-content: center;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.2rem;
+    }
+    .pm-suggestions > &__locked {
+      height: auto;
+      aspect-ratio: 377 / 219;
+      margin: 1.6rem 0 0;
+      img {
+        height: 100%;
+        border-width: 0.6rem;
+      }
+      img:not(:first-child) {
+        display: none;
+      }
+      .pm-explorer__cards::after {
+        content: "";
+        background:
+          linear-gradient(var(--pm-teal), var(--pm-teal)) top 10% left / 70% 8%,
+          linear-gradient(var(--pm-mint), var(--pm-mint)) top 26% left / 85% 12%;
+        background-repeat: no-repeat;
+      }
+    }
+    &__lock {
+      transform: scale(0.65);
+      margin-top: 0;
+    }
+    .pm-suggestions > &__login,
+    .pm-suggestions &__pagination {
+      display: flex;
+      margin: 3.2rem 0.8rem 0;
+      gap: 0.8rem;
+      .pm-button {
+        flex: 1 1 auto;
+        padding-inline: 1.2rem;
+      }
+      span {
+        width: 2rem;
+        height: 2rem;
+      }
+    }
+    .pm-suggestions > &__login {
+      min-height: 4.6rem;
+      padding-block: 0.8rem;
+      font-size: 1.4rem;
+      font-weight: 500;
     }
     .pm-suggestions__grid {
       grid-template-columns: minmax(0, 1fr);
+      gap: 1.6rem;
     }
     .pm-suggestions__grid .pm-table-card--mobile-row {
       display: grid;
@@ -532,9 +672,15 @@
       aspect-ratio: auto;
       background: transparent;
       color: var(--pm-ink);
-      &::after,
+      box-shadow: inset 0 0 0 1px #c9cdd5;
+      border-radius: 0.8rem;
+      overflow: hidden;
+      &::after {
+        left: 0;
+        width: 9%;
+      }
       .pm-table-card__frame .pm-table-card__interests,
-      .pm-table-card__arrow {
+      .pm-table-card__frame .pm-table-card__arrow {
         display: none;
       }
     }
@@ -544,19 +690,68 @@
       container-type: inline-size;
       aspect-ratio: 182.5 / 219;
       background: var(--pm-teal);
+      .pm-table-card__frame {
+        inset: 3.7% 4.4%;
+      }
+      .pm-table-card__paper {
+        top: 69%;
+      }
+      .pm-table-card__title {
+        inset: auto 7% 7%;
+        font-size: 10.95cqw;
+        text-align: left;
+        justify-content: start;
+        height: 24%;
+      }
+      .pm-table-card__portrait {
+        top: 4%;
+        left: 3.5%;
+        font-size: 6.55cqw;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        white-space: nowrap;
+      }
     }
     .pm-table-card__mobile-details {
-      display: grid;
-      align-content: start;
-      gap: 1.2rem;
-      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1.6rem 1.6rem 1.6rem 0;
+      .pm-table-card__interests-heading {
+        overflow-wrap: anywhere;
+        font:
+          900 clamp(1.3rem, 3.82vw, 1.5rem) / 2.1rem "BBB ReadMe",
+          serif;
+        color: var(--pm-teal);
+        text-transform: uppercase;
+      }
       .pm-table-card__tags {
         flex-wrap: wrap;
         justify-content: flex-start;
+        margin: 0;
+        gap: 0.8rem;
+        max-width: 100%;
+        span {
+          font-size: 1.2rem;
+          padding: 0.6rem 1rem;
+        }
       }
-      .pm-button {
-        justify-self: start;
-        text-align: center;
+      .pm-table-card__arrow {
+        position: static;
+        align-self: flex-end;
+        margin-top: auto;
+        flex-shrink: 0;
+      }
+      @media (max-width: 355px) {
+        gap: 0.65rem;
+        padding: 1.1rem 1rem 1.1rem 0;
+        .pm-table-card__tags {
+          gap: 0.4rem;
+          span {
+            padding: 0.5rem 0.8rem;
+          }
+        }
       }
     }
   }

@@ -52,6 +52,11 @@ export function mealRoutes(db: pg.Pool, auth: RequestHandler) {
         ),
       );
   });
+  return router;
+}
+
+export function mealImageRoutes(db: pg.Pool) {
+  const router = Router();
   router.get("/contexts/:id/images/:image", async (req, res) => {
     const id = z.uuid().parse(req.params.id);
     const image = z

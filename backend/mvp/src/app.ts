@@ -3,10 +3,12 @@ import express, { type ErrorRequestHandler } from "express";
 import type pg from "pg";
 import { pool } from "./pool.js";
 import { authRoutes } from "./routes/auth.js";
+import { previewAuthOrigin } from "./config.js";
 import { AuthError } from "./services/auth.js";
 import { ZodError } from "zod";
 export function createApp(db: pg.Pool) {
   const app = express();
+  const loginOrigin = previewAuthOrigin(process.env);
   app.disable("x-powered-by");
   app.use((req, res, next) => {
     res.on("finish", () =>
@@ -16,26 +18,32 @@ export function createApp(db: pg.Pool) {
     );
     next();
   });
-  for (const [path, connect] of [
-    ["/stripe/webhook", false],
-    ["/stripe/connect/webhook", true],
-  ] as const)
-    app.post(
-      path,
-      express.raw({ type: "application/json", limit: "256kb" }),
-      stripeWebhook(db, connect),
-    );
+  if (!loginOrigin) {
+    for (const [path, connect] of [
+      ["/stripe/webhook", false],
+      ["/stripe/connect/webhook", true],
+    ] as const)
+      app.post(
+        path,
+        express.raw({ type: "application/json", limit: "256kb" }),
+        stripeWebhook(db, connect),
+      );
+  }
   app.use(["/me/contexts", "/me/meal-drafts"], express.json({ limit: "3mb" }));
   app.use(express.json({ limit: "16kb" }));
   app.get("/health", async (_req, res) => {
     try {
       await db.query("SELECT 1");
-      res.json({ status: "ready" });
+      res.json(
+        loginOrigin
+          ? { status: "ready", mode: "public-preview" }
+          : { status: "ready" },
+      );
     } catch {
       res.status(503).json({ error: "database_unavailable" });
     }
   });
-  app.use(authRoutes(db));
+  app.use(authRoutes(db, loginOrigin));
   app.use((_req, res) => {
     res.status(404).json({ error: "not_found" });
   });

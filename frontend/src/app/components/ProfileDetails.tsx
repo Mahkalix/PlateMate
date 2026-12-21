@@ -1,20 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, json, errorMessage } from "../api";
-import { useSession } from "../Session";
+import { useSession, type SavedProfile } from "../Session";
 import { suggestions, type Profile } from "../profile";
 import { PreferenceChoices } from "./PreferenceChoices";
 
 function ProfileCard({
   title,
+  subtitle,
   children,
   save,
 }: {
   title: string;
+  subtitle?: string;
   children: ReactNode;
   save: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const fields = useRef<HTMLFieldSetElement>(null);
+  const edit = useRef<HTMLButtonElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   useEffect(() => {
     if (editing)
       fields.current
@@ -22,13 +28,12 @@ function ProfileCard({
           "input:not([readonly]), textarea, button",
         )
         ?.focus();
-  }, [editing]);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+    else if (message) edit.current?.focus();
+  }, [editing, message]);
   return (
     <section className="pm-profile__section">
       <h2>{title}</h2>
+      {subtitle && <p className="pm-profile__subtitle">{subtitle}</p>}
       <form
         className="pm-profile__card"
         onSubmit={async (e) => {
@@ -64,6 +69,7 @@ function ProfileCard({
           )}
           <button
             type="button"
+            ref={edit}
             className="pm-profile__edit"
             aria-label={`Modifier ${title}`}
             disabled={busy || editing}
@@ -74,7 +80,7 @@ function ProfileCard({
             }}
           >
             <img src="/account/ce5a3.svg" alt="" />
-            Modifier
+            <span>Modifier</span>
           </button>
           <button type="submit" disabled={!editing || busy}>
             {busy ? "Enregistrement." : "Enregistrer"}
@@ -98,9 +104,17 @@ function ProfileCard({
 export function ProfileDetails({
   profile,
   email,
+  host,
+  mealsAttended,
+  memberSince,
+  children,
 }: {
+  host: boolean;
   profile: Profile;
   email: string;
+  mealsAttended: number;
+  memberSince?: string;
+  children?: ReactNode;
 }) {
   const session = useSession();
   const [draft, setDraft] = useState(profile);
@@ -122,12 +136,13 @@ export function ProfileDetails({
       (next.diets.length || next.allergies.length || next.intolerances.length)
     )
       throw new Error("consent_required");
-    const saved = await api<{ profile: Profile }>(
-      "/me/profile",
-      json("PUT", next),
-    );
-    session.setProfile(saved.profile);
-    session.setDraftName("");
+    const saved = await api<SavedProfile>("/me/profile", json("PUT", next));
+    session.setProfile(saved.profile, saved.badges);
+    setDraft((current) => ({
+      ...current,
+      ...Object.fromEntries(keys.map((key) => [key, saved.profile[key]])),
+    }));
+    if (keys.includes("firstName")) session.setDraftName("");
   }
   function field(
     key:
@@ -170,6 +185,61 @@ export function ProfileDetails({
       />
     );
   }
+  const preferences = (
+    <ProfileCard
+      title="Mes préférences"
+      subtitle="Vos préférences alimentaires restent privées. Le partage de vos allergies demande votre accord pour chaque réservation."
+      save={() =>
+        save([
+          "diets",
+          "allergies",
+          "intolerances",
+          "cuisines",
+          "ambiences",
+          "motivations",
+          "consent",
+        ])
+      }
+    >
+      <div className="pm-profile__preferences">
+        <div>
+          {choices("diets", "Régime alimentaire")}
+          {choices("allergies", "Allergies")}
+          <div className="pm-profile__intolerances">
+            {choices("intolerances", "Intolérances")}
+          </div>
+          {choices("cuisines", "Cuisines préférées")}
+        </div>
+        <div>
+          {choices("motivations", "Ce que je recherche")}
+          {choices("ambiences", "Ambiance préférée", true)}
+        </div>
+      </div>
+      <div className="pm-consent-group">
+        <label className="pm-consent">
+          <input
+            type="checkbox"
+            aria-describedby="profile-consent-help"
+            checked={draft.consent}
+            onChange={(e) => change("consent", e.target.checked)}
+          />
+          <span className="pm-profile__consent-status">
+            {draft.consent
+              ? "Enregistrement des préférences autorisé"
+              : "Enregistrement des préférences non autorisé"}
+          </span>
+          <span className="pm-profile__consent-edit">
+            J'accepte l'enregistrement de mes préférences alimentaires pour la
+            compatibilité des repas.
+          </span>
+        </label>
+        <p className="pm-consent-help" id="profile-consent-help">
+          Pour retirer cet accord, désélectionnez vos régimes, allergies et
+          intolérances, puis enregistrez.
+        </p>
+      </div>
+    </ProfileCard>
+  );
   return (
     <>
       <ProfileCard
@@ -187,8 +257,9 @@ export function ProfileDetails({
       >
         <p className="pm-profile__privacy">
           <img src="/account/fb0e2.svg" alt="" />
-          Ces informations restent privées. Les autres membres voient votre
-          prénom et l'initiale de votre nom.
+          {host
+            ? "Les invités voient votre ville et votre quartier. L’adresse exacte est partagée une fois la réservation acceptée."
+            : "Vos coordonnées restent privées. Les hôtes voient votre prénom et l’initiale de votre nom."}
         </p>
         <div className="pm-profile__fields">
           {field("firstName", "Prénom", "text", true)}
@@ -203,7 +274,7 @@ export function ProfileDetails({
           </label>
           {field("birthDate", "Date de naissance", "date")}
         </div>
-        <div className="pm-profile__fields">
+        <div className="pm-profile__fields pm-profile__location">
           {field("city", "Ville", "text", true)}
           {field("neighborhood", "Quartier")}
         </div>
@@ -222,26 +293,64 @@ export function ProfileDetails({
           <div>
             <strong>
               {profile.firstName} {profile.lastName[0]}.
+              {session.badges?.isVerified && (
+                <img src="/experience/verified.svg" alt="Profil vérifié" />
+              )}
             </strong>
             <p>
               <img src="/account/e3943.svg" alt="" />
-              {profile.city}
+              <span>
+                {profile.city}
+                {profile.neighborhood && `, quartier ${profile.neighborhood}`}
+                {!host && (
+                  <>
+                    {" · "}
+                    {mealsAttended} repas partagé{mealsAttended > 1 && "s"}
+                  </>
+                )}
+                {memberSince && (
+                  <time dateTime={memberSince}>
+                    Membre depuis{" "}
+                    {new Date(memberSince).toLocaleDateString("fr-FR", {
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "Europe/Paris",
+                    })}
+                  </time>
+                )}
+              </span>
             </p>
           </div>
         </div>
         <label className="pm-profile__group">
           <span className="pm-profile__subheading">Ma présentation</span>
-          <textarea
-            name="description"
-            value={draft.description ?? ""}
-            maxLength={1000}
-            onChange={(e) => change("description", e.target.value)}
-          />
+          <span className="pm-profile__presentation">
+            <textarea
+              name="description"
+              value={draft.description ?? ""}
+              maxLength={1000}
+              onChange={(e) => change("description", e.target.value)}
+            />
+            <small>{draft.description?.length ?? 0} / 1 000 caractères</small>
+          </span>
         </label>
-        {choices("languages", "Langues parlées", true)}
-        {choices("affinities", "Mes centres d'intérêt", true)}
+        <div className="pm-profile__languages">
+          {choices("languages", "Langues parlées", true)}
+        </div>
+        <div className="pm-profile__interests">
+          <h3>Mes centres d’intérêt</h3>
+          <p>
+            Vous choisissez les intérêts à partager sur votre profil public. Les
+            autres restent privés.
+          </p>
+          {choices(
+            "affinities",
+            "Choisissez au moins un centre d’intérêt",
+            true,
+          )}
+        </div>
         <PreferenceChoices
-          label="Centres d'intérêt visibles sur mon profil public"
+          label="Intérêts visibles sur mon profil public"
           options={draft.affinities}
           value={draft.publicInterests.filter((v) =>
             draft.affinities.includes(v),
@@ -250,55 +359,15 @@ export function ProfileDetails({
           custom={false}
         />
       </ProfileCard>
-      <ProfileCard
-        title="Mes préférences"
-        save={() =>
-          save([
-            "diets",
-            "allergies",
-            "intolerances",
-            "cuisines",
-            "ambiences",
-            "motivations",
-            "consent",
-          ])
-        }
-      >
-        <p className="pm-profile__subtitle">
-          Vos préférences alimentaires restent privées. Le partage de vos
-          allergies demande votre accord pour chaque réservation.
-        </p>
-        <div className="pm-profile__preferences">
-          <div>
-            {choices("diets", "Régime alimentaire")}
-            {choices("allergies", "Allergies")}
-            {choices("intolerances", "Intolérances")}
-            {choices("cuisines", "Cuisines préférées")}
-          </div>
-          <div>
-            {choices("motivations", "Ce que je recherche")}
-            {choices("ambiences", "Ambiance préférée", true)}
-          </div>
-        </div>
-        <div className="pm-consent-group">
-          <label className="pm-consent">
-            <input
-              type="checkbox"
-              aria-describedby="profile-consent-help"
-              checked={draft.consent}
-              onChange={(e) => change("consent", e.target.checked)}
-            />
-            <span>
-              J'accepte l'enregistrement de mes préférences alimentaires pour la
-              compatibilité des repas.
-            </span>
-          </label>
-          <p className="pm-consent-help" id="profile-consent-help">
-            Pour retirer cet accord, désélectionnez vos régimes, allergies et
-            intolérances, puis enregistrez.
-          </p>
-        </div>
-      </ProfileCard>
+      {children}
+      {host ? (
+        <details className="pm-profile__options pm-profile__guest-options">
+          <summary>Mes préférences d’invité</summary>
+          {preferences}
+        </details>
+      ) : (
+        preferences
+      )}
     </>
   );
 }

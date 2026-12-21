@@ -24,7 +24,7 @@ La suite navigateur vérifie plusieurs états vides et erreurs simulées. Il man
 
 ## Création de repas
 
-Le cadre [Création de repas vide](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=986-6967) mesure 3211 px de haut à 1440 px de large. La page connectée de test mesurait 3376 px. L'alignement des espacements entre sections (16 px) et sous le formulaire (40 px) ramène la page à 3324 px. La suite navigateur passe avec l'API simulée à 1440 et 390 px.
+Le cadre [Création de repas vide](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=986-6967) mesure 3211 px de haut à 1440 px de large. La page connectée avec l’API simulée mesure 3298 px sur la même largeur.
 
 La hauteur totale ne constitue pas un critère de conformité à elle seule. La section « Lieu et infos pratiques » comprend quatre champs supplémentaires dans le formulaire connecté (langues, régimes proposés, allergènes que l'hôte peut exclure et centres d'intérêt). Ces données alimentent la création du repas et ses filtres. Elles sont absentes du cadre Figma. Les écarts de hauteur des autres sections restent à examiner séparément.
 
@@ -32,7 +32,7 @@ La hauteur totale ne constitue pas un critère de conformité à elle seule. La 
 
 ### Références mobiles
 
-Les cadres mobiles sont dessinés à 393 px. L'interface a été testée à 390 px.
+Les 14 cadres mobiles prêts pour le développement ont été comparés à 393 px. Les références À propos, Devenir hôte, profils, portefeuille et ajout d’un plat sont des maquettes de travail. La suite navigateur contrôle également les parcours à 390 et 1440 px.
 
 | Écran | Référence mobile |
 | --- | --- |
@@ -42,21 +42,38 @@ Les cadres mobiles sont dessinés à 393 px. L'interface a été testée à 390 
 | Devenir hôte | [1213:5855](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=1213-5855) |
 | À propos | [1215:6488](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=1215-6488) |
 | Portefeuille | [1230:9165](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=1230-9165) |
+| Profils hôte et invité | `1262:6019`, `1262:6590` |
+| Création de repas | `1217:7118`, `1223:5098`, `1223:5471`, `1223:5844`, `1223:6217` |
+| Ajout d’un plat | `1218:1682` |
+| Après le repas (invité) | `1226:8092`, `1227:1781`, `1227:1784`, `1227:1787` |
+| Après le repas (hôte) | `1230:8755` |
 
-La création de repas affiche désormais une étape à la fois sur mobile, suivant les cinq cadres Figma (`1217:7118`, `1223:5098`, `1223:5471`, `1223:5844`, `1223:6217`). Le test navigateur passe à 390 px avec l'API simulée. Il vérifie le blocage sur les champs requis, la navigation dans les deux sens, la conservation de la saisie et la publication avec reprise après erreur. La comparaison visuelle de chaque étape reste à effectuer.
+La création de repas affiche une étape à la fois sur mobile. Les captures `creation-mobile-393-step-1` à `-5` utilisent un brouillon rechargé. La suite vérifie les champs requis, le retour arrière, l’aperçu, le montant de la commission et la reprise de publication après erreur. L’ajout et la modification dans la fenêtre `creation-dish-393` isolent les changements jusqu’à validation. Les régimes et allergènes du plat restent distincts des critères du repas entier. Le volet des options conserve la description, la photo, le choix du service et les valeurs personnalisées. La dernière étape permet de modifier le code postal et la ville. Si l’un des deux manque, les champs sont visibles immédiatement.
+
+Les captures `aftermeal-mobile-393-step-1` à `-4` couvrent confirmation, notes, avis et pourboire. Le test vérifie la conservation des réponses, le signalement et l’envoi à la dernière étape. Le récapitulatif hôte est contrôlé séparément.
 
 ## Connexion
 
 Le [cadre Connexion](https://www.figma.com/design/qtiIzlBfRLB3xK20yCRfuj?node-id=516-2813) affiche Google et Apple. Le MVP délègue le formulaire d'inscription et de connexion à Auth0 Universal Login et utilise la connexion par adresse e-mail. Voir [Décisions produit](decisions.md#arbitrages-du-mvp).
 
+## Profils invité et hôte
+
+Sur mobile, le profil invité regroupe les hôtes rencontrés et les cuisines découvertes. Le nombre de repas et la date d’inscription figurent sous le nom. Le badge dépend du statut de vérification renvoyé par le serveur. Le crayon ouvre les champs de localisation ou les réglages de consentement de la section choisie. Seuls les centres d’intérêt sélectionnés pour le profil public sont partagés.
+
+Sur ordinateur et mobile, la carte « Ma table » résume les données enregistrées. La modification redonne le focus au crayon après enregistrement ou annulation. Les préférences d’invité restent accessibles dans un volet. La jauge de l’hôte reprend le calcul du serveur (prénom, nom, ville, langues, ambiances et centres d’intérêt). Elle indique 100 % pour tout profil qui remplit ces six champs obligatoires, indépendamment de la vérification d’identité.
+
+## Menu et réservation
+
+Le ticket apparaît après le menu sur mobile et à côté sur ordinateur. Les dates suivent le fuseau de Paris. Le total est le prix par personne multiplié par le nombre d’invités. La référence du repas laisse place au numéro de demande après l’envoi. Les moyennes et les avis affichés sur la fiche concernent uniquement les repas organisés en tant qu’hôte. La même règle s’applique à la note du profil et de la réservation dans « Mes repas ». Un critère sans note ne produit aucune moyenne.
+
+La suite navigateur avec API simulée contrôle le changement de date, la capacité, le calcul du prix, le tri et la pagination des avis, la récupération après erreur et le blocage d’un second envoi. Si un créneau se remplit pendant la saisie, le bouton d’actualisation permet de recharger les places disponibles. Les tests d’intégration vérifient séparément les avis et les statistiques dans PostgreSQL.
+
 ## À propos
 
-Sur mobile, le bandeau mesure 208 px, les six portraits sont disposés en deux colonnes et mesurent 96 px, et le bloc de contact mesure environ 636 px. Les mesures navigateur et Figma divergent sur la mission, l'équipe et les valeurs. Le relevé navigateur à 390 px avait une largeur utile de 375 px (barre de défilement comprise) contre 393 px dans Figma. Comparer les retours à la ligne à largeur utile égale avant d'ajuster les hauteurs.
-
-Le bloc desktop « Assistance PlateMate » a été ajouté avant le pied de page. Il mesure 327,19 px dans le navigateur, contre 327 px dans le cadre Figma, et utilise l'adresse de contact des mentions légales. Le cadre mobile ne comporte pas ce bloc.
+Sur mobile, les six portraits sont disposés en deux colonnes. Le bloc « Assistance PlateMate » précède le pied de page et utilise l’adresse des mentions légales. La suite vérifie le lien sur ordinateur et sur mobile.
 
 ## Explorer, Devenir hôte et portefeuille
 
-- Explorer mobile : adresse sur toute la largeur, date et cuisine sur la même ligne, bouton de recherche pleine largeur. Les cartes publiques et connectées affichent l'affiche et les détails côte à côte. La suite navigateur contrôle le lien de connexion ou de détail selon la session.
+- Explorer mobile : adresse sur toute la largeur, date et cuisine sur la même ligne, bouton de recherche pleine largeur. Les cartes publiques et connectées affichent l'affiche et les détails côte à côte. La suite vérifie la connexion, les liens de détail, la pagination, les erreurs, les résultats vides et la réinitialisation des filtres. Les données de démonstration sont réservées aux tests.
 - Devenir hôte mobile : tailles de titres, hauteur de la photo, marges du lecteur et de la FAQ rapprochées du cadre Figma. La suite navigateur contrôle l'ouverture de la FAQ et le chargement de la vidéo.
 - Portefeuille hôte mobile : le solde disponible précède les autres soldes et l'historique s'affiche en cartes. La suite contrôle cet ordre à 390 px, le tableau à 1440 px et les filtres avec l'API simulée.

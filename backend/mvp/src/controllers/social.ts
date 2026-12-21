@@ -81,8 +81,9 @@ export function socialController(repo: SocialRepository) {
     res.clearCookie("refresh", { path: "/auth/refresh" }).sendStatus(204);
   };
   const reviews: RequestHandler = async (req, res) => {
-    const { sort, limit, offset } = z
+    const { sort, limit, offset, role } = z
       .object({
+        role: z.literal("host").optional(),
         sort: z.enum(["recent", "highest", "lowest"]).default("recent"),
         limit: z.coerce.number().int().min(1).max(50).default(20),
         offset: z.coerce.number().int().min(0).default(0),
@@ -93,6 +94,7 @@ export function socialController(repo: SocialRepository) {
       sort,
       limit + 1,
       offset,
+      role,
     );
     res.json({
       items: rows.slice(0, limit),

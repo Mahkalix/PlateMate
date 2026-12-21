@@ -48,7 +48,7 @@ export function TableCard({
           <span>{title}</span>
         </strong>
         <span className="pm-table-card__interests">
-          Mes intérêts :
+          {interests.length ? "Mes intérêts :" : ""}
           <span className="pm-table-card__tags">
             {interests.slice(0, 3).map((interest) => (
               <span key={interest}>{interest}</span>
@@ -80,19 +80,24 @@ export function TableCard({
     <>
       <span className="pm-table-card__poster">{poster}</span>
       <span className="pm-table-card__mobile-details">
-        <span>Mes intérêts :</span>
+        <span className="pm-table-card__interests-heading">
+          {interests.length ? "Mes intérêts :" : `Chez ${host}`}
+        </span>
         <span className="pm-table-card__tags">
           {interests.slice(0, 3).map((interest) => (
             <span key={interest}>{interest}</span>
           ))}
         </span>
-        <span className="pm-button pm-button--outline">{mobileDetails}</span>
+        <span className="pm-table-card__arrow" aria-hidden="true">
+          <img src="/ready/54d67.svg" alt="" />
+        </span>
       </span>
     </>
   ) : (
     poster
   );
-  const label = title + " avec " + host;
+  const label =
+    (mobileDetails ? mobileDetails + " · " : "") + title + " avec " + host;
   const className = `pm-table-card pm-table-card--${variant}${!photoUrl && !photo ? " pm-table-card--empty" : ""}${mobileDetails ? " pm-table-card--mobile-row" : ""}`;
   if (preview)
     return (
