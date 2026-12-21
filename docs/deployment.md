@@ -7,6 +7,14 @@
 
 Le projet Vercel `plate-mate` construit le frontend et l’API selon `vercel.json`. Les push sur `main` produisent des previews. Une publication publique nécessite une promotion explicite ; ne pas promouvoir un déploiement de test par défaut.
 
+## Aperçus des pull requests
+
+Dans Vercel, définir `PREVIEW_AUTH_ORIGIN` pour la cible Preview avec la valeur `https://plate-mate-git-main-mahkalixs-projects.vercel.app`. Garder les secrets de session, Auth0 et Stripe limités à `main`.
+
+Sur une branche Preview identifiée autre que `main`, en l’absence de `JWT_SECRET` et de `AUTH0_CLIENT_SECRET`, cette origine active la consultation du catalogue public et des images. L’API vérifie toujours PostgreSQL. `GET /api/health` renvoie `{"status":"ready","mode":"public-preview"}` quand la base répond. La protection d’accès Vercel reste active.
+
+La connexion et l’inscription redirigent vers les routes correspondantes de `main` sans transmettre les paramètres de la requête. L’aperçu ne crée aucune session. Il répond 401 au renouvellement et ne monte ni les routes privées ni les webhooks Stripe. Tester les parcours connectés sur `main`, dont la réponse de santé reste `{"status":"ready"}`.
+
 ## Auth0
 
 Utiliser l’application **PlateMate**, de type Regular Web Application, et conserver les URL locales encore utilisées.

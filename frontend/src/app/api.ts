@@ -145,7 +145,8 @@ export async function publicApi<T>(path: string): Promise<T> {
   if (!path.startsWith("/public/") || path.includes(".."))
     throw new Error("Invalid public API path");
   const response = await fetch(`/api${path}`, {
-    credentials: "omit",
+    // Vercel protects the preview with a same-origin cookie.
+    credentials: "same-origin",
     cache: "no-store",
   });
   if (!response.ok) throw new ApiError(response.status, "request_failed");

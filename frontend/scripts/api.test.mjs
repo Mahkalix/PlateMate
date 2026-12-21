@@ -26,6 +26,17 @@ test('parallel protected requests share one refresh and carry the bearer token',
   await Promise.all([api('/me'), api('/me/profile'), api('/me/meals')]);
   assert.equal(refreshes, 1); assert.equal(requests, 3);
 });
+test('public catalogue keeps preview access without sending a PlateMate token', async () => {
+  const { publicApi } = await client();
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/public/explorer?limit=1');
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(new Headers(options.headers).has('Authorization'), false);
+    return reply({ items: [] });
+  };
+  assert.deepEqual(await publicApi('/public/explorer?limit=1'), { items: [] });
+  await assert.rejects(publicApi('/me'), /Invalid public API path/);
+});
 test('expired access token is renewed once and request retried', async () => {
   const { api } = await client();
   let refreshes = 0, calls = 0;
