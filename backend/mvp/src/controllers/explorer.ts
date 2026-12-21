@@ -34,7 +34,8 @@ export function explorerController(repo: ExplorerRepository) {
       res.status(404).json({ error: "not_found" });
       return;
     }
-    res.json({ ...card, slots: await repo.slots(ids.context) });
+    const slots = "demo" in card ? [] : await repo.slots(ids.context);
+    res.json({ ...card, slots });
   };
   return { list, detail };
 }

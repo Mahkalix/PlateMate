@@ -32,6 +32,13 @@
     width: 100%;
     height: 101.25%;
     object-fit: cover;
+    &[src="/home/BackgroundImage3.webp"] {
+      top: -21%;
+    }
+    &[src^="/explorer/"] {
+      top: -20%;
+      background: var(--pm-cream);
+    }
   }
   &__placeholder {
     position: absolute;
@@ -43,14 +50,42 @@
   &--empty &__frame {
     background: #f3f3f4;
   }
+  &__cloth {
+    position: absolute;
+    inset: 0;
+    background:
+      url("/home/ColourWhite.webp") 70% 22% / 39% auto no-repeat,
+      repeating-linear-gradient(90deg, #fff2 0 5cqw, transparent 5cqw 10cqw),
+      repeating-linear-gradient(#fff2 0 5cqw, transparent 5cqw 10cqw),
+      var(--pm-red);
+  }
+  &__demo {
+    position: absolute;
+    top: 4%;
+    right: 5%;
+    padding: 1.2cqw 2.8cqw;
+    border-radius: 100px;
+    background: var(--pm-cream);
+    color: var(--pm-teal);
+    font:
+      800 max(1rem, 3.8cqw)/1.2 "DM Sans Variable",
+      sans-serif;
+  }
+  &__name {
+    display: block;
+    margin-top: 1cqw;
+    text-align: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
   &__initial {
     display: grid;
     place-items: center;
     width: 100%;
     aspect-ratio: 89 / 105;
-    margin-bottom: 1cqw;
-    color: #444754;
-    background: #e1e3e7;
+    color: var(--pm-teal);
+    background: var(--pm-card-secondary);
     font:
       700 9cqw/1 "DM Sans",
       sans-serif;
@@ -152,11 +187,14 @@
       aspect-ratio: 89 / 105;
       object-fit: cover;
       display: block;
+      &[src="/home/Image26.webp"] {
+        object-view-box: inset(14% 21% 28%);
+      }
     }
   }
   &--outline &__arrow {
     width: 4rem;
-    left: calc(50% - 1.3rem);
+    left: calc(50% - 2rem);
     background: transparent;
     img {
       width: 2.4rem;

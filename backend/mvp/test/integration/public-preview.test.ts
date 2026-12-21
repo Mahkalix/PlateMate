@@ -19,8 +19,32 @@ it("serves the public catalogue without opening private routes on PR previews", 
   await api
     .get("/health")
     .expect(200, { status: "ready", mode: "public-preview" });
+  const { body } = await api.get("/public/explorer").expect(200);
+  expect(body).toMatchObject({ total: 8, nextOffset: null });
+  expect(body.items).toHaveLength(8);
+  for (const item of body.items) {
+    expect(item.demo).toBe(true);
+    expect(Object.keys(item).sort()).toEqual([
+      "ambience",
+      "city",
+      "contextId",
+      "contextTitle",
+      "coverImage",
+      "demo",
+      "firstName",
+      "hostId",
+      "kind",
+      "portrait",
+      "publicInterests",
+      "score",
+    ]);
+  }
+  const first = body.items[0];
   await api
-    .get("/public/explorer")
+    .get(`/profiles/${first.hostId}/contexts/${first.contextId}`)
+    .expect(404);
+  await api
+    .get("/public/explorer?city=inconnue")
     .expect(200, { items: [], total: 0, nextOffset: null });
   await api.get("/contexts/invalid/images/cover").expect(422);
   await api.post("/auth/refresh").set("Cookie", "refresh=unused").expect(401);

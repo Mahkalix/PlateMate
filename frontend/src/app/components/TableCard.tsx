@@ -1,7 +1,8 @@
 type TableCardProps = {
   host: string;
   title: string;
-  photo?: string;
+  demo?: boolean;
+  city?: string;
   portrait?: string;
   photoUrl?: string | null;
   interests?: string[];
@@ -16,39 +17,43 @@ type TableCardProps = {
 export function TableCard({
   host,
   title,
-  photo,
+  demo,
+  city,
   portrait,
   onSelect,
   href,
   variant = "filled",
   photoUrl,
-  interests = ["Musique", "Jiu Jitsu", "Films"],
+  interests = [],
   preview,
   mobileDetails,
 }: TableCardProps) {
   const poster = (
     <>
       <span className="pm-table-card__frame">
-        {photoUrl || photo ? (
+        {photoUrl ? (
           <img
             className="pm-table-card__meal"
-            src={photoUrl || "/home/" + photo + ".webp"}
+            src={photoUrl}
             alt=""
             loading="lazy"
           />
-        ) : (
+        ) : preview ? (
           <img
             className="pm-table-card__placeholder"
             src="/ready/fabb4.svg"
             alt="Photo à ajouter"
           />
+        ) : (
+          <span className="pm-table-card__cloth" aria-hidden="true" />
         )}
+        {demo && <span className="pm-table-card__demo">Démo</span>}
         <span className="pm-table-card__paper" aria-hidden="true" />
         <strong className="pm-table-card__title">
           <span>{title}</span>
         </strong>
         <span className="pm-table-card__interests">
-          {interests.length ? "Mes intérêts :" : ""}
+          {interests.length ? "Mes intérêts :" : !preview && city}
           <span className="pm-table-card__tags">
             {interests.slice(0, 3).map((interest) => (
               <span key={interest}>{interest}</span>
@@ -66,13 +71,13 @@ export function TableCard({
       </span>
       <span className="pm-table-card__portrait">
         {portrait ? (
-          <img src={"/home/" + portrait + ".webp"} alt="" />
+          <img src={portrait} alt="" loading="lazy" />
         ) : (
           <span className="pm-table-card__initial" aria-hidden="true">
             {host.slice(0, 1)}
           </span>
         )}
-        {host}
+        <span className="pm-table-card__name">{host}</span>
       </span>
     </>
   );
@@ -81,7 +86,7 @@ export function TableCard({
       <span className="pm-table-card__poster">{poster}</span>
       <span className="pm-table-card__mobile-details">
         <span className="pm-table-card__interests-heading">
-          {interests.length ? "Mes intérêts :" : `Chez ${host}`}
+          {interests.length ? "Mes intérêts :" : city || `Chez ${host}`}
         </span>
         <span className="pm-table-card__tags">
           {interests.slice(0, 3).map((interest) => (
@@ -97,8 +102,12 @@ export function TableCard({
     poster
   );
   const label =
-    (mobileDetails ? mobileDetails + " · " : "") + title + " avec " + host;
-  const className = `pm-table-card pm-table-card--${variant}${!photoUrl && !photo ? " pm-table-card--empty" : ""}${mobileDetails ? " pm-table-card--mobile-row" : ""}`;
+    (mobileDetails ? mobileDetails + " · " : "") +
+    title +
+    " avec " +
+    host +
+    (demo ? " · Démo" : "");
+  const className = `pm-table-card pm-table-card--${variant}${!photoUrl ? " pm-table-card--empty" : ""}${mobileDetails ? " pm-table-card--mobile-row" : ""}`;
   if (preview)
     return (
       <article className={className} aria-label={`Aperçu : ${label}`}>

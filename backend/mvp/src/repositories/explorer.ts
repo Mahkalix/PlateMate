@@ -3,6 +3,7 @@ import { completeness, type Profile } from "../services/profile.js";
 import { score, compatible } from "../services/scoring.js";
 import { mealTagAliases } from "../services/meal-tags.js";
 import { ProfileRepository } from "./profile.js";
+import { previewTables } from "../services/preview-tables.js";
 export type Filters = {
   language?: string;
   ambience?: string;
@@ -73,7 +74,7 @@ export class ExplorerRepository {
         filters.date,
       ],
     );
-    return rows
+    const ranked = rows
       .filter(
         (r) =>
           !viewer ||
@@ -146,6 +147,12 @@ export class ExplorerRepository {
           : card;
       })
       .sort((a, b) => b.score - a.score);
+    if (viewer && !compatible(viewer.allergies, viewer.intolerances, []))
+      return ranked;
+    const examples = previewTables(filters, detail);
+    if (!examples.length) return ranked;
+    // Keep actual meals reachable on the first desktop page during testing.
+    return [...examples.slice(0, 4), ...ranked, ...examples.slice(4)];
   }
   async slots(context: string) {
     return (

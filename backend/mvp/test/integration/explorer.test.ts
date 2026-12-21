@@ -1,7 +1,54 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { client, signedIn } from "../auth-fixture.js";
 import { profile } from "../profile-fixture.js";
 import { pool } from "../../src/pool.js";
+it("isolates preview tables, filters them and never offers real slots", async () => {
+  const api = client();
+  const auth = "Bearer " + (await signedIn(api)).access;
+  const get = (path: string) => api.get(path).set("Authorization", auth);
+  const save = (allergies: string[]) =>
+    api
+      .put("/me/profile")
+      .set("Authorization", auth)
+      .send({ ...profile, allergies })
+      .expect(200);
+  try {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const page = (await api.get("/public/explorer?limit=4").expect(200)).body;
+    expect(page).toMatchObject({ total: 8, nextOffset: 4 });
+    const [first, second] = page.items;
+    expect(first).toMatchObject({
+      demo: true,
+      firstName: "Amina",
+      portrait: "/home/Image25.webp",
+      coverImage: "/home/BackgroundImage.webp",
+    });
+    expect(first).not.toHaveProperty("menu");
+    const path = `/profiles/${first.hostId}/contexts/${first.contextId}`;
+    await api.get(path).expect(401);
+    await save(["arachide"]);
+    expect((await get("/explorer")).body.total).toBe(0);
+    await get(path).expect(404);
+    await save([]);
+    expect(
+      (await get("/explorer?city=grenoble&cuisine=libanaise&language=ar")).body
+        .total,
+    ).toBe(1);
+    expect((await get("/explorer?diet=vegan")).body.total).toBe(2);
+    expect((await get("/explorer?date=2099-01-01")).body.total).toBe(0);
+    const detail = (await get(path).expect(200)).body;
+    expect(detail.slots).toEqual([]);
+    expect(detail.menu).toHaveLength(3);
+    await get(`/profiles/${second.hostId}/contexts/${first.contextId}`).expect(
+      404,
+    );
+    vi.stubEnv("VERCEL_ENV", "production");
+    await get(path).expect(404);
+    expect((await api.get("/public/explorer?preview=1")).body.total).toBe(0);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 it("US06 US07 US08 US09 / Explorer : tri, filtres, pagination, confidentialité et exclusion dure", async () => {
   const api = client(),
     auth = "Bearer " + (await signedIn(api)).access;

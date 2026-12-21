@@ -53,12 +53,21 @@ const card = { hostId, contextId, contextTitle: 'Repas de test', firstName: 'Cam
   slots: [{ id: slotId, startsAt, remainingPlaces: 4 },
     { id: 'later', startsAt: new Date(Date.now()+172800000).toISOString(), remainingPlaces: 1 },
     { id: 'full', startsAt, remainingPlaces: 0 }] };
-const catalogue = ['Repas de test', 'Table du jour', 'Cuisine familiale', 'Soirée découverte', 'Mezzés libanais', 'Brunch', 'Dîner créole', 'Cuisine du marché', 'Pique-nique'].map((contextTitle, index) => ({
-  ...card,
-  contextId: index ? 'sample-' + index : card.contextId,
+const examples = [
+  ['Amina', 'Nuit libanaise', '25', '', ['Photo', 'Jazz', 'Voyages']],
+  ['Troy', 'American Night', '27', '3', ['Rock', 'Skate', 'Cinéma']],
+  ['Jean-Marc', 'La French Touch', '28', '4', ['Jardin', 'Vélo', 'Polar']],
+  ['Usain', 'Nuit Caraïbes', '26', '2', ['Danse', 'Voile', 'Soul']],
+].map(([firstName, contextTitle, portrait, cover, publicInterests], index) => ({
+  hostId, firstName, publicInterests, demo: true, city: 'Grenoble',
+  contextId: 'def10000-0000-4000-8000-00000000000' + (index + 1),
   contextTitle,
-  coverImage: '/home/BackgroundImage' + (index % 5 || '') + '.webp',
+  coverImage: '/home/BackgroundImage' + cover + '.webp',
+  portrait: '/home/Image' + portrait + '.webp',
 }));
+const catalogue = [...examples, {...card, coverImage: null}, ...['La dolce vita', 'Escale à Goa', 'Viva México', 'Table d’Asie'].map((contextTitle, i) => ({
+  ...examples[[2,3,1,0][i]], contextId: 'sample-' + i, contextTitle, coverImage: '/explorer/' + ['e5554', 'fa324', 'c06a3', 'b34b8'][i] + '.png',
+}))];
 const backend = createServer(async (req, res) => {
   const url = new URL(req.url, origin), route = url.pathname;
   const send = (data, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
@@ -167,6 +176,12 @@ const backend = createServer(async (req, res) => {
     return send({ items: profile && !emptyCatalogue ? [card] : [], total: profile && !emptyCatalogue ? 1 : 0, nextOffset: null });
   }
   if (route === `/profiles/${hostId}/contexts/${contextId}`) return send(card);
+  if (route === `/profiles/${hostId}/contexts/${examples[0].contextId}`) return send({
+    ...examples[0], kind:'Cuisine libanaise', ambience:'Conviviale', languages:['français','arabe'],
+    slots: [], menu: ['Taboulé au persil et à la menthe', 'Kebbé, crudités et sauce au yaourt', 'Flan à la fleur d’oranger'].map((title, i) => ({
+      title, course: ['starter','main','dessert'][i], allergens: [],
+    })),
+  });
   if (route === '/bookings' && req.method === 'POST') {
     bookingAttempts++;
     if (bookingConflict) return send({error:'slot_full'},409);
@@ -407,12 +422,14 @@ const backend = createServer(async (req, res) => {
     }
   }
   await go('explorer');
-  await until('document.body.textContent.includes("Repas de test")');
+  await until('document.body.textContent.includes("Nuit libanaise")');
   assert.equal(loggedIn, false);
   assert.equal(await ev('document.querySelector(".pm-header__login").getAttribute("href")'), '#/connexion');
   assert.equal(await ev('document.querySelector(".pm-explorer__banner").getAttribute("href")'), '#/connexion');
   assert.equal(await ev('document.querySelector(".pm-suggestions__grid .pm-table-card").getAttribute("href")'),'#/connexion');
-  assert.equal(await ev('document.querySelector(".pm-table-card__tags").textContent.trim()'),'Jazz');
+  assert.equal(await ev('document.querySelector(".pm-table-card__tags").textContent.trim()'),'PhotoJazzVoyages');
+  assert.equal(await ev('document.querySelector(".pm-table-card__portrait img").getAttribute("src")'),'/home/Image25.webp');
+  assert.equal(await ev('document.querySelector(".pm-table-card__demo").textContent'),'Démo');
   await captureAudit('explorer-public-live');
   publicCatalogueFailure = true;
   await go('');
@@ -1205,8 +1222,19 @@ const backend = createServer(async (req, res) => {
   await until('document.body.textContent.includes("Repas page suivante")');
   assert.equal(await ev('!!document.querySelector(".pm-explorer__pagination .pm-button--red")'), false);
   await ev('document.querySelector(".pm-explorer__pagination button").click()');
-  await until('document.body.textContent.includes("Repas de test")');
+  await until('document.body.textContent.includes("Nuit libanaise")');
+  await ev('document.querySelector(".pm-table-card").click()');
+  await until(`!!document.querySelector('.pm-ticket[aria-label="Table de démonstration"]')`);
+  assert.equal(await ev('document.querySelectorAll(".pm-experience__menu article").length'),3);
+  assert.equal(await ev('document.querySelectorAll(\'.pm-experience form, .pm-experience a[href^="#/messages"]\').length'),0);
+  await captureAudit('demo-table');
+  assert.equal(await ev('document.querySelector(".pm-experience__portrait").getBoundingClientRect().height === document.querySelector(".pm-experience__portrait").getBoundingClientRect().width'),true);
   paginatedCatalogue = false;
+  const publishedCover = card.coverImage;
+  card.coverImage = null;
+  await ev('document.querySelector(".pm-ticket a").click()');
+  await until('!!document.querySelector(".pm-table-card__cloth")');
+  card.coverImage = publishedCover;
   // Exercise the long menu and photo layout while keeping the published dish.
   if (figma) {
     card.coverImage = catalogue[0].coverImage;

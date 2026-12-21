@@ -23,6 +23,8 @@ type Card = {
   description?: string;
   mealDescription?: string;
   coverImage?: string | null;
+  portrait?: string;
+  demo?: boolean;
   menu?: {
     title: string;
     description: string;
@@ -67,7 +69,15 @@ function ExperienceHost({ card }: { card: Card }) {
         </span>
         <div>
           <span className="pm-messages__avatar" aria-hidden="true">
-            {card.firstName.slice(0, 1)}
+            {card.portrait ? (
+              <img
+                src={card.portrait}
+                className="pm-experience__portrait"
+                alt=""
+              />
+            ) : (
+              card.firstName.slice(0, 1)
+            )}
             {card.isVerified && (
               <img
                 className="pm-experience__badge"
@@ -78,34 +88,36 @@ function ExperienceHost({ card }: { card: Card }) {
           </span>
           <h3>{card.firstName}</h3>
         </div>
-        <dl>
-          {card.reviewCount != null && (
-            <div>
-              <dt>Avis</dt>
-              <dd>{card.reviewCount}</dd>
-            </div>
-          )}
-          {card.averageRating != null && (
-            <div>
-              <dt>Note moyenne</dt>
-              <dd>
-                {card.averageRating.toLocaleString("fr-FR", {
-                  maximumFractionDigits: 1,
-                })}
-              </dd>
-            </div>
-          )}
-          {(card.mealsHosted != null || card.guestsWelcomed != null) && (
-            <div>
-              <dt>
-                {card.mealsHosted != null
-                  ? "Repas organisés"
-                  : "Invités accueillis"}
-              </dt>
-              <dd>{card.mealsHosted ?? card.guestsWelcomed}</dd>
-            </div>
-          )}
-        </dl>
+        {!card.demo && (
+          <dl>
+            {card.reviewCount != null && (
+              <div>
+                <dt>Avis</dt>
+                <dd>{card.reviewCount}</dd>
+              </div>
+            )}
+            {card.averageRating != null && (
+              <div>
+                <dt>Note moyenne</dt>
+                <dd>
+                  {card.averageRating.toLocaleString("fr-FR", {
+                    maximumFractionDigits: 1,
+                  })}
+                </dd>
+              </div>
+            )}
+            {(card.mealsHosted != null || card.guestsWelcomed != null) && (
+              <div>
+                <dt>
+                  {card.mealsHosted != null
+                    ? "Repas organisés"
+                    : "Invités accueillis"}
+                </dt>
+                <dd>{card.mealsHosted ?? card.guestsWelcomed}</dd>
+              </div>
+            )}
+          </dl>
+        )}
       </div>
       <dl className="pm-experience__about">
         {!!card.languages?.length && (
@@ -137,12 +149,14 @@ function ExperienceHost({ card }: { card: Card }) {
         )}
       </dl>
       {card.description && <p>{card.description}</p>}
-      <a
-        className="pm-button pm-button--outline"
-        href={`#/messages/${encodeURIComponent(card.hostId)}`}
-      >
-        Contacter
-      </a>
+      {!card.demo && (
+        <a
+          className="pm-button pm-button--outline"
+          href={`#/messages/${encodeURIComponent(card.hostId)}`}
+        >
+          Contacter
+        </a>
+      )}
     </section>
   );
 }
@@ -345,29 +359,58 @@ export function Experience({
                     ))}
                   </div>
                 )}
-                <p>
-                  Pour toute question sur le menu ou les allergènes,{" "}
-                  <a
-                    className="pm-history__link"
-                    href={`#/messages/${encodeURIComponent(hostId)}`}
-                  >
-                    contactez l’hôte
-                  </a>
-                  .
-                </p>
+                {!state.data.demo && (
+                  <p>
+                    Pour toute question sur le menu ou les allergènes,{" "}
+                    <a
+                      className="pm-history__link"
+                      href={`#/messages/${encodeURIComponent(hostId)}`}
+                    >
+                      contactez l’hôte
+                    </a>
+                    .
+                  </p>
+                )}
               </section>
-              <BookingTicket
-                key={contextId}
-                card={state.data}
-                refresh={state.reload}
-              />
-              <ExperienceReviews
-                hostId={hostId}
-                rating={state.data.averageRating}
-                count={state.data.reviewCount}
-                averages={state.data.reviewAverages}
-              />
-              <ExperienceFacts card={state.data} />
+              {state.data.demo ? (
+                <aside
+                  className="pm-ticket"
+                  aria-label="Table de démonstration"
+                >
+                  <h2>Table démo</h2>
+                  <div className="pm-ticket__meal">
+                    <div>
+                      <span>Chez</span> {state.data.firstName}
+                    </div>
+                    <div>
+                      <span>Ville</span> {state.data.city}
+                    </div>
+                    <strong>{state.data.contextTitle}</strong>
+                  </div>
+                  <p>
+                    Ce repas et son hôte sont fictifs. La réservation et la
+                    messagerie sont désactivées.
+                  </p>
+                  <a className="pm-history__link" href="#/explorer">
+                    Explorer les autres tables
+                  </a>
+                </aside>
+              ) : (
+                <>
+                  <BookingTicket
+                    key={contextId}
+                    card={state.data}
+                    refresh={state.reload}
+                  />
+                  <ExperienceReviews
+                    hostId={hostId}
+                    rating={state.data.averageRating}
+                    count={state.data.reviewCount}
+                    averages={state.data.reviewAverages}
+                  />
+                  <ExperienceFacts card={state.data} />
+                </>
+              )}
               <ExperienceHost card={state.data} />
             </div>
           </div>

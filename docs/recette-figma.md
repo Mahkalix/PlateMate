@@ -76,6 +76,7 @@ Sur mobile, les six portraits sont disposés en deux colonnes. Le bloc « Assist
 
 ## Explorer, Devenir hôte et portefeuille
 
-- Explorer mobile : adresse sur toute la largeur, date et cuisine sur la même ligne, bouton de recherche pleine largeur. Les cartes publiques et connectées affichent l'affiche et les détails côte à côte. La suite vérifie la connexion, les liens de détail, la pagination, les erreurs, les résultats vides et la réinitialisation des filtres. Les données de démonstration sont réservées aux tests.
+- Sur mobile, Explorer affiche l’adresse sur toute la largeur, la date et la cuisine sur la même ligne et le bouton de recherche en pleine largeur. Les cartes publiques et connectées affichent l'affiche et les détails côte à côte. La suite vérifie la connexion, les liens de détail, la pagination, les erreurs, les résultats vides et la réinitialisation des filtres.
+- Sur les déploiements Vercel Preview uniquement (`VERCEL_ENV=preview`), le catalogue propose huit tables marquées « Démo ». Les quatre premières précèdent les repas enregistrés. Les quatre autres suivent ces repas. Les exemples sont définis dans `backend/mvp/src/services/preview-tables.ts`, sans écriture en base. Les fiches n’ont ni créneau, ni paiement, ni messagerie. Un filtre de date ou un profil qui déclare une allergie ou une intolérance exclut ces exemples.
 - Devenir hôte mobile : tailles de titres, hauteur de la photo, marges du lecteur et de la FAQ rapprochées du cadre Figma. La suite navigateur contrôle l'ouverture de la FAQ et le chargement de la vidéo.
 - Portefeuille hôte mobile : le solde disponible précède les autres soldes et l'historique s'affiche en cartes. La suite contrôle cet ordre à 390 px, le tableau à 1440 px et les filtres avec l'API simulée.
