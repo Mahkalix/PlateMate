@@ -1,6 +1,17 @@
 import type { Filters } from "../repositories/explorer.js";
 import { mealTagAliases } from "./meal-tags.js";
 
+// Keep the three Stripe test meals accessible by direct link and in meal history.
+const sandboxMeals = new Set([
+  "8e7ec553-c5c5-4a47-8ec7-1b8b0a2176da",
+  "e7839821-07f9-43d2-81c0-9efe186fd3ce",
+  "eaee6885-96cd-4680-906c-f43559c3a9e1",
+]);
+
+export function hiddenFromPreviewCatalogue(contextId: string) {
+  return process.env.VERCEL_ENV === "preview" && sandboxMeals.has(contextId);
+}
+
 const amina = {
   hostId: "def00000-0000-4000-8000-000000000001",
   firstName: "Amina",

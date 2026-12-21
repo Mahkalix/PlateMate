@@ -2,6 +2,58 @@ import { it, expect, vi } from "vitest";
 import { client, signedIn } from "../auth-fixture.js";
 import { profile } from "../profile-fixture.js";
 import { pool } from "../../src/pool.js";
+it("hides only the three Stripe fixtures from preview lists before pagination", async () => {
+  const api = client();
+  const auth = "Bearer " + (await signedIn(api)).access;
+  const get = (path: string) => api.get(path).set("Authorization", auth);
+  await api
+    .put("/me/profile")
+    .set("Authorization", auth)
+    .send({ ...profile, allergies: [] })
+    .expect(200);
+  const ids = [
+    "8e7ec553-c5c5-4a47-8ec7-1b8b0a2176da",
+    "e7839821-07f9-43d2-81c0-9efe186fd3ce",
+    "eaee6885-96cd-4680-906c-f43559c3a9e1",
+  ];
+  const host = (
+    await pool.query(
+      "INSERT INTO users(email) VALUES('host@example.invalid') RETURNING id",
+    )
+  ).rows[0].id;
+  await pool.query("INSERT INTO profiles(user_id, details) VALUES($1,$2)", [
+    host,
+    profile,
+  ]);
+  await pool.query("INSERT INTO host_profiles(user_id) VALUES($1)", [host]);
+  await pool.query(
+    `INSERT INTO contexts(id,host_id,title,kind,ambience)
+     SELECT id,$1,'TEST SANDBOX','dîner','calme' FROM unnest($2::uuid[]) AS id`,
+    [host, ids],
+  );
+  try {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    for (const page of [
+      await api.get("/public/explorer?limit=8"),
+      await get("/explorer?limit=8"),
+    ]) {
+      expect(page.body).toMatchObject({ total: 8, nextOffset: null });
+      expect(
+        page.body.items.filter((item: { demo?: boolean }) => item.demo),
+      ).toHaveLength(8);
+    }
+    await get(`/profiles/${host}/contexts/${ids[0]}`).expect(200);
+    await pool.query(
+      "INSERT INTO contexts(host_id,title,kind,ambience) VALUES($1,'TEST SANDBOX','dîner','calme')",
+      [host],
+    );
+    expect((await get("/explorer?cuisine=sandbox")).body.total).toBe(1);
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect((await api.get("/public/explorer")).body.total).toBe(4);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 it("isolates preview tables, filters them and never offers real slots", async () => {
   const api = client();
   const auth = "Bearer " + (await signedIn(api)).access;
