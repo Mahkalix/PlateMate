@@ -47,7 +47,7 @@ export function createApp(db: pg.Pool) {
   app.use((_req, res) => {
     res.status(404).json({ error: "not_found" });
   });
-  const errors: ErrorRequestHandler = (err, _req, res, next) => {
+  const errors: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err instanceof AuthError) {
       res.status(err.status).json({ error: err.message });
@@ -61,7 +61,27 @@ export function createApp(db: pg.Pool) {
       res.status(400).json({ error: "invalid_json" });
     else if (err.type === "entity.too.large")
       res.status(413).json({ error: "too_large" });
-    else res.status(500).json({ error: "internal_error" });
+    else {
+      if (req.path === "/me/profile") {
+        // Never log the body, the SQL detail or the raw exception message.
+        const code =
+          typeof err.code === "string" &&
+          /^(?:[0-9A-Z]{5}|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EPIPE|EAI_AGAIN)$/.test(
+            err.code,
+          )
+            ? err.code
+            : "unknown";
+        console.error(
+          JSON.stringify({
+            event: "profile_error",
+            method: req.method,
+            stage: res.locals.identity ? "profile" : "before_profile",
+            code,
+          }),
+        );
+      }
+      res.status(500).json({ error: "internal_error" });
+    }
   };
   app.use(errors);
   return app;
