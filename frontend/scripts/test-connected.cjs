@@ -78,7 +78,7 @@ const backend = createServer(async (req, res) => {
   if (failure) return send({ error: 'api_unavailable' }, 503);
   if (route === '/public/explorer') {
     if (publicCatalogueFailure) return send({error:'api_unavailable'},503);
-    const items = emptyCatalogue ? [] : catalogue;
+    const items = emptyCatalogue ? [] : catalogue.filter(item => item.demo);
     const limit = Number(url.searchParams.get('limit'));
     return send({items:items.slice(0,limit),total:items.length,nextOffset:items.length > limit ? limit : null});
   }
@@ -246,7 +246,9 @@ const backend = createServer(async (req, res) => {
   const captureAudit = async name => {
     await until('document.readyState === "complete"');
     await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-    for (const width of [1440,320,mobileWidth]) {
+    const widths = ['home', 'a-propos'].includes(name)
+      ? [1600, 1200, 820, 1440, 320, mobileWidth] : [1440, 320, mobileWidth];
+    for (const width of widths) {
       const narrowMobile = width === 320;
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:narrowMobile ? 680 : 1000,deviceScaleFactor:narrowMobile ? 2 : 1,mobile:narrowMobile});
       await ev('document.fonts.ready.then(() => true)');
@@ -255,18 +257,33 @@ const backend = createServer(async (req, res) => {
       await until('[...document.images].every(image => image.complete && image.naturalWidth > 0)');
       if (narrowMobile || figma) assert.equal(await ev('document.documentElement.clientWidth'),width,name + ' viewport');
       assert.equal(await ev('document.documentElement.scrollWidth-document.documentElement.clientWidth'),0,name + ' at ' + width);
-      if (narrowMobile) continue;
-      if (name === 'home' && width === mobileWidth) {
+      if (name === 'home') {
+        const cards = await ev(`[...document.querySelectorAll(".pm-featured .pm-table-card")]
+          .filter(card => card.offsetWidth).map(card => card.getBoundingClientRect().toJSON())`);
+        assert.equal(cards.length, width > 980 ? 5 : 3);
+        if (width > 980) {
+          assert.ok(cards[0].top > cards[1].top && cards[1].top > cards[2].top && cards[2].top < cards[3].top && cards[3].top < cards[4].top);
+          assert.ok(cards.slice(1).every((card, i) => card.left < cards[i].right));
+        } else if (width <= 650) {
+          assert.ok(cards[0].top === cards[2].top && cards[0].right > cards[1].left);
+          assert.equal(await ev('document.querySelectorAll(".pm-trust > span")[1].getBoundingClientRect().top >= document.querySelector(".pm-trust > span").getBoundingClientRect().bottom'),true);
+        }
         assert.equal(await ev(`(() => {
-          const cards = [...document.querySelectorAll(".pm-featured .pm-table-card")].map(e=>e.getBoundingClientRect());
-          const trust = [...document.querySelectorAll(".pm-trust > span")].map(e=>e.getBoundingClientRect());
-          return cards.length===4 && cards[0].top === cards[3].top && cards[0].right > cards[1].left && trust[1].top >= trust[0].bottom;
-        })()`),true,'overlapping featured cards and stacked trust items on mobile');
+          const button = document.querySelector('.pm-steps__action a');
+          const style = getComputedStyle(button);
+          return button.hash === '#/explorer' && style.backgroundColor === 'rgb(209, 46, 49)' && style.color === 'rgb(255, 255, 255)';
+        })()`),true, 'solid red Explorer link at ' + width);
       }
       if (name === 'a-propos') {
+        const rows = await ev(`[...document.querySelectorAll('.pm-about__people article')].reduce((rows, person) => {
+          rows[person.offsetTop] = (rows[person.offsetTop] || 0) + 1;
+          return rows;
+        }, {})`);
+        assert.deepEqual(Object.values(rows),width >= 1300 ? [4,2] : width >= 900 ? [3,3] : [2,2,2]);
         assert.equal(await ev('document.querySelector(".pm-about__support a").getAttribute("href")'), 'mailto:weareplatemate@gmail.com');
         assert.equal(await ev('Boolean(document.querySelector(".pm-about__support a").getClientRects().length)'), true);
       }
+      if (narrowMobile || ![1440, mobileWidth].includes(width)) continue;
       if (['explorer-public-live', 'explorer-connected-live'].includes(name)) {
         await until('!!document.querySelector(".pm-suggestions__grid a.pm-table-card")');
         await ev('[...document.querySelectorAll(".pm-suggestions__grid img")].forEach(i => i.loading="eager")');
@@ -291,6 +308,15 @@ const backend = createServer(async (req, res) => {
       }
       if(process.env.PM_QA_DIR) {
         fs.mkdirSync(process.env.PM_QA_DIR,{recursive:true});
+        const sections = name === 'home' ? ['pm-featured','pm-steps__action'] : name === 'a-propos' ? ['pm-about__team'] : [];
+        for (const section of sections) {
+          const clip = await ev(`(() => {
+            const {x,y,width,height} = document.querySelector('.${section}').getBoundingClientRect();
+            return {x, y: y+scrollY, width, height, scale: 1};
+          })()`);
+          const shot = await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip});
+          fs.writeFileSync(path.join(process.env.PM_QA_DIR, section+'-'+width+'.png'),Buffer.from(shot.data,'base64'));
+        }
         const svgGeometry=await ev(`[...document.images].filter(image=>image.currentSrc.endsWith('.svg') && image.getBoundingClientRect().width>0).map(image=>({src:new URL(image.currentSrc).pathname,width:image.getBoundingClientRect().width,height:image.getBoundingClientRect().height}))`);
         for(const asset of svgGeometry) {
           const assetPath=path.join(__dirname,'../public',asset.src);
@@ -408,7 +434,7 @@ const backend = createServer(async (req, res) => {
   for (const route of ['', 'a-propos', 'devenir-hote']) {
     await go(route);
     await until('!!document.querySelector("main")');
-    if (!route) await until('document.querySelectorAll(".pm-featured .pm-table-card").length === 4');
+    if (!route) await until('document.querySelectorAll(".pm-featured .pm-table-card").length === 5');
     await captureAudit(route || 'home');
     if(route === 'devenir-hote') {
       assert.equal(await ev('document.querySelector(".pm-host__play img").getBoundingClientRect().width'),50);

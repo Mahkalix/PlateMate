@@ -52,7 +52,7 @@ export function ExperienceCards({
 }) {
   const { user, profile, loading } = useSession();
   const mobile = useMobile();
-  const limit = featured ? 4 : (user ? 8 : 4) / (mobile ? 2 : 1);
+  const limit = featured ? 5 : (user ? 8 : 4) / (mobile ? 2 : 1);
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
